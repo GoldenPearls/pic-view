@@ -22,6 +22,7 @@ import com.youngs.picview.data.repository.RegionRepository
 import com.youngs.picview.databinding.FragmentRegionPickerBinding
 import com.youngs.picview.databinding.ItemRegionBinding
 import com.youngs.picview.domain.region.Region
+import com.youngs.picview.domain.region.RegionSearch
 import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.applyTopSystemBarInset
@@ -130,16 +131,11 @@ class RegionPickerFragment : Fragment(R.layout.fragment_region_picker) {
     }
 
     private fun render() {
-        val query = binding.etRegionSearch.text.toString().filterNot { it.isWhitespace() }
-        val shown = if (query.isEmpty()) {
-            all.filter { it.regnCode == sidoCode }
-        } else {
-            all.filter { region ->
-                region.fullName.filterNot { it.isWhitespace() }.contains(query) ||
-                    region.shortName.filterNot { it.isWhitespace() }.contains(query)
-            }
-        }
-        adapter.submitList(shown)
+        val query = binding.etRegionSearch.text.toString()
+        val shown = if (query.isBlank()) all.filter { it.regnCode == sidoCode }
+        else RegionSearch.find(all, query)
+        // 순서가 바뀌므로 가장 잘 맞는 곳이 보이게 맨 위로 올립니다.
+        adapter.submitList(shown) { _binding?.rvRegion?.scrollToPosition(0) }
         if (shown.isEmpty()) showMessage(getString(R.string.region_no_match), canRetry = false)
         else binding.layoutRegionMessage.isVisible = false
     }
