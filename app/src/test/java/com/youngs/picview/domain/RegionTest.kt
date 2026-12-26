@@ -137,7 +137,7 @@ class RegionTest {
         SpotScoreContext(
             spot = SpotItem("1", "12", title, "", "", "", mapx = "", mapy = ""),
             currentTemp = temp, isGoldenHour = false, isRaining = raining,
-            userDistance = 0.0, direction = "WEST", bestTime = "SUNSET",
+            userDistance = 0.0, direction = "WEST", phase = LightPhase.AFTERNOON,
             seasonHighlights = SeasonHighlights.forRegion(region)
         )
 

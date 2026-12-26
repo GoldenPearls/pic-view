@@ -41,6 +41,8 @@ data class TourItem(
     /** 법정동 시도·시군구 코드. 내 위치가 어느 지역인지 알아낼 때 씁니다. */
     @SerializedName("lDongRegnCd") val regnCode: String? = null,
     @SerializedName("lDongSignguCd") val signguCode: String? = null,
+    /** 세부 분류(예: NA020900 해수욕장). 무엇을 담는 곳인지 가릅니다. */
+    @SerializedName("lclsSystm3") val classCode: String? = null,
     /** 수정일(yyyyMMddHHmmss). 정보 최신성 점수에 씁니다. */
     @SerializedName("modifiedtime") val modifiedTime: String? = null
 )

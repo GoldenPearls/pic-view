@@ -26,6 +26,7 @@ import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.guide.GuideActivity
 import com.youngs.picview.ui.map.MapFragment
 import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.ui.model.byRecommendation
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.LatLng
@@ -317,7 +318,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
     // ───────────────────── 정렬 ─────────────────────
 
     private fun sorted(list: List<SpotItem>): List<SpotItem> = when (sortMode) {
-        SortMode.RECO -> list.sortedByDescending { it.score }
+        SortMode.RECO -> list.byRecommendation()
         SortMode.DIST -> {
             // 내 위치에서 가까운 순. 위치를 모르면 지역 중심 기준(UserLocation.origin).
             val from = UserLocation.origin()

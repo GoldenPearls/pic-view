@@ -1,5 +1,6 @@
 package com.youngs.picview.domain.score
 
+import com.youngs.picview.domain.light.LightPhase
 import com.youngs.picview.domain.spot.Facing
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.model.SpotScoreContext
@@ -25,10 +26,10 @@ import kotlin.math.roundToInt
  * | 항목 | 배점 | 사진과의 관계 |
  * |---|---|---|
  * | 빛 구간 적합 | 6 ~ 26 | 지금 빛이 이 장소에 맞는가 |
- * | 방위 적합 | 0 ~ 16 | 해가 있는 쪽과 장소가 바라보는 쪽 |
+ * | 방위 적합 | 0 ~ 8 | 해가 있는 쪽과 장소가 바라보는 쪽 |
  * | 계절 적합 | 0 ~ 18 | 단풍·구절초 같은 피사체의 절정기인가 |
- * | 날씨 | -18 ~ +10 | 비·흐림. 실내는 비가 오히려 유리 |
- * | 소재 폭 | 12 ~ 20 | 유형별로 담을 수 있는 것의 넓이 |
+ * | 날씨 | -18 ~ +10 | 비는 감점, 눈은 가점. 실내는 비가 오히려 유리 |
+ * | 소재 폭 | 0 ~ 30 | 세부 분류별로 담을 수 있는 것의 넓이 |
  * | 머무는 여건 | 0 ~ 6 | 기온. 오래 못 있으면 기다릴 수 없음 |
  * | 접근성 | 1 ~ 4 | 거리. 사진 품질이 아니라 실행 가능성 |
  *
@@ -60,44 +61,45 @@ object PhotoScoreEngine {
     // ─────────────────────────── 항목별 ───────────────────────────
 
     /**
-     * 소재 폭 — 이 유형에서 담을 수 있는 그림의 넓이.
+     * 소재 폭 — 이곳에서 담을 수 있는 그림의 넓이. 기준은 [PhotoSubject].
      *
-     * 자연·관광지는 풍경·접사·인물이 모두 되지만 음식점은 대개 접사 한 가지입니다.
+     * 다른 항목은 대부분 "지금"을 보는 값이라 같은 시각에는 비슷비슷합니다.
+     * 장소끼리의 차이는 여기서 나므로 배점이 가장 큽니다.
      */
     private fun subjectFactor(c: SpotScoreContext): ScoreFactor {
-        val (score, reason) = when (c.spot.contentTypeId) {
-            "12" -> 20.0 to "풍경·인물·접사를 두루 담을 수 있어요"
-            "14" -> 18.0 to "건축 선과 대칭을 담기 좋아요"
-            "28" -> 15.0 to "움직임을 담기 좋은 곳이에요"
-            "39" -> 12.0 to "접사 위주로 담게 되는 곳이에요"
-            else -> 14.0 to "일반 촬영지예요"
-        }
-        return ScoreFactor(FactorKind.SUBJECT, score, 12.0, 20.0, reason)
+        val value = PhotoSubject.of(c.spot.classCode, c.spot.contentTypeId)
+        return ScoreFactor(
+            FactorKind.SUBJECT, value.score, PhotoSubject.MIN, PhotoSubject.MAX, value.reason
+        )
     }
 
     /**
      * 빛 구간 적합 — 지금의 빛이 이 장소가 가장 좋은 시간대와 맞는가.
      *
-     * 골든아워라는 사실만 보지 않고 **이 장소의 최적 시간대와 일치하는지**를
-     * 봅니다. 실내 위주 스팟에 골든아워 만점을 주면 뜻이 없습니다.
+     * 예전에는 관광지를 "일몰", 나머지를 모두 "오후"로 고정해, 골프장이
+     * 아침에도 밤에도 "지금 시간대의 빛과 맞아요"로 관광지를 앞섰습니다.
+     * 지금 구간과 [SpotFactsTable] 의 최적 구간을 견줍니다.
      */
     private fun lightFactor(c: SpotScoreContext): ScoreFactor {
         val facts = SpotFactsTable.of(c.spot.title, c.spot.contentTypeId)
         val indoor = facts.facing == Facing.INDOOR
+        val matches = c.phase == facts.bestPhase
 
         val (score, reason) = when {
             indoor && c.isGoldenHour ->
                 10.0 to "실내라 골든아워의 덕은 덜 봐요"
             indoor ->
                 12.0 to "실내라 시간대를 크게 타지 않아요"
-            c.isGoldenHour && c.bestTime == "SUNSET" ->
+            c.isGoldenHour && matches ->
                 26.0 to "지금 골든아워이고 이곳이 가장 좋은 시간대예요"
             c.isGoldenHour ->
                 21.0 to "지금 골든아워라 빛이 부드러워요"
-            c.bestTime == "SUNSET" ->
-                8.0 to "해질 무렵에 다시 오면 훨씬 좋아요"
-            c.bestTime == "AFTERNOON" ->
+            matches ->
                 16.0 to "지금 시간대의 빛과 맞아요"
+            c.phase == LightPhase.NIGHT ->
+                6.0 to "해가 져서 빛이 부족해요"
+            facts.bestPhase == LightPhase.SUNSET ->
+                11.0 to "해질 무렵에 다시 오면 훨씬 좋아요"
             else ->
                 11.0 to "빛 조건은 보통이에요"
         }
@@ -109,23 +111,24 @@ object PhotoScoreEngine {
      *
      * 일출에는 동향, 일몰에는 서향이 역광·실루엣이 살아납니다.
      * 이 정보는 API 가 주지 않아 [SpotFactsTable] 에 직접 정리해 둔 값입니다.
+     * 대표 촬영지 말고는 분류로 어림한 방위라 배점을 낮게 둡니다.
      */
     private fun facingFactor(c: SpotScoreContext): ScoreFactor {
         val facing = SpotFactsTable.of(c.spot.title, c.spot.contentTypeId).facing
 
         val (score, reason) = when {
             facing == Facing.INDOOR ->
-                6.0 to "실내라 방위를 타지 않아요"
+                3.0 to "실내라 방위를 타지 않아요"
             c.isGoldenHour && facing.name == c.direction ->
-                16.0 to "${facing.label}이라 지금 해를 정면으로 받아요"
+                8.0 to "${facing.label}이라 지금 해를 정면으로 받아요"
             facing.name == c.direction ->
-                11.0 to "${facing.label}이라 해가 드는 방향이에요"
+                6.0 to "${facing.label}이라 해가 드는 방향이에요"
             facing == Facing.ANY ->
-                8.0 to "어느 방향에서든 담을 수 있어요"
+                4.0 to "어느 방향에서든 담을 수 있어요"
             else ->
-                5.0 to "${facing.label}이라 지금은 빛이 비껴들어요"
+                3.0 to "${facing.label}이라 지금은 빛이 비껴들어요"
         }
-        return ScoreFactor(FactorKind.FACING, score, 0.0, 16.0, reason)
+        return ScoreFactor(FactorKind.FACING, score, 0.0, 8.0, reason)
     }
 
     /**
@@ -154,11 +157,18 @@ object PhotoScoreEngine {
         return ScoreFactor(FactorKind.SEASON, score, 0.0, 18.0, reason)
     }
 
-    /** 강수 여부. 실내 위주 스팟은 비 올 때 오히려 유리합니다. */
+    /**
+     * 강수 여부. 실내 위주 스팟은 비 올 때 오히려 유리합니다.
+     *
+     * 눈은 비와 다릅니다. 비로 묶어 두면 눈 오는 날 내장산 설경이 18점 깎이고
+     * 탐방안내소가 1위로 올라옵니다.
+     */
     private fun weatherFactor(c: SpotScoreContext): ScoreFactor {
         val type = c.spot.contentTypeId
         val (score, reason) = when {
             c.isRaining == null -> 0.0 to "날씨 정보를 받지 못했어요"
+            c.isSnowing && (type == "14" || type == "39") -> 6.0 to "눈이 와도 실내라 편하게 담을 수 있어요"
+            c.isSnowing -> 9.0 to "눈이 내려 설경을 담기 좋아요. 길은 미끄러우니 조심하세요"
             !c.isRaining -> 8.0 to "비 없이 맑아요"
             type == "14" || type == "39" -> 10.0 to "비가 오지만 실내라 오히려 유리해요"
             type == "12" -> -18.0 to "비가 와서 야외 촬영에 불리해요"

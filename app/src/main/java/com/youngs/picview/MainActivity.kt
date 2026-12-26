@@ -47,6 +47,7 @@ import com.youngs.picview.ui.course.CourseViewModel
 import kotlinx.coroutines.Job
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.ui.model.SpotScoreContext
+import com.youngs.picview.ui.model.byRecommendation
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.FontStep
 import com.youngs.picview.util.LatLng
@@ -178,7 +179,7 @@ class MainActivity : BaseActivity() {
         }
         viewModel.scoreContexts = updated
         viewModel.scoreBreakdowns = breakdowns
-        viewModel.spotData.value = spots.sortedByDescending { it.score }
+        viewModel.spotData.value = spots.byRecommendation()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -719,10 +720,6 @@ class MainActivity : BaseActivity() {
                         LightPhase.AFTERNOON, LightPhase.SUNSET, LightPhase.BLUE_DUSK -> "WEST"
                         LightPhase.NIGHT -> "NONE"
                     }
-                    val inferredBestTime = when (contentTypeId) {
-                        "12" -> "SUNSET"    // 자연은 일몰이 최고
-                        else -> "AFTERNOON"
-                    }
 
                     val spot = SpotItem(
                         contentId = contentId,
@@ -732,7 +729,8 @@ class MainActivity : BaseActivity() {
                         tip = "",
                         imageUrl = item.firstimage.orEmpty(),
                         mapx = item.mapx.orEmpty(),
-                        mapy = item.mapy.orEmpty()
+                        mapy = item.mapy.orEmpty(),
+                        classCode = item.classCode.orEmpty()
                     )
 
                     val context = SpotScoreContext(
@@ -740,9 +738,10 @@ class MainActivity : BaseActivity() {
                         currentTemp = tempValue,
                         isGoldenHour = isGoldenHour,
                         isRaining = isRaining,
+                        isSnowing = SkyState.of(pty, null) == SkyState.SNOW,
                         userDistance = userDistanceKm(spot),
                         direction = inferredDirection,
-                        bestTime = inferredBestTime,
+                        phase = sunTimes.phaseNow(),
                         freshnessRank = index.toDouble() / lastIndex,
                         hasPhoto = !item.firstimage.isNullOrBlank(),
                         seasonHighlights = SeasonHighlights.forRegion(region)
@@ -754,7 +753,7 @@ class MainActivity : BaseActivity() {
                     breakdowns[contentId] = evaluated
                     contexts[contentId] = context
                     spot
-                }.sortedByDescending { it.score }
+                }.byRecommendation()
 
                 viewModel.scoreBreakdowns = breakdowns
                 viewModel.scoreContexts = contexts
