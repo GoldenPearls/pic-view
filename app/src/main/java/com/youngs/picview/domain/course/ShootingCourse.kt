@@ -4,6 +4,7 @@ import com.youngs.picview.domain.light.LightPhase
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.spot.SpotFacts
 import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.util.LatLng
 import com.youngs.picview.util.TravelMode
 import java.time.LocalTime
 
@@ -14,7 +15,7 @@ data class CourseStop(
     val arriveAt: LocalTime,
     val leaveAt: LocalTime,
     val phase: LightPhase,
-    /** 직전 스팟에서 여기까지 이동 시간(분). 첫 스팟은 0. */
+    /** 직전 스팟에서 여기까지 이동 시간(분). 첫 스팟은 출발지에서 걸리는 시간이고, 모르면 0. */
     val travelMinutes: Int,
     val travelKm: Double,
     /** 왜 이 시각에 여기인지. 화면에 그대로 노출합니다. */
@@ -86,7 +87,12 @@ data class CourseRequest(
      * 머무는 시간이 길어져 같은 시간에 도는 곳이 줄어듭니다. 배치 규칙 자체는
      * 건드리지 않고 체류 시간에만 곱해, 빛 슬롯 계산은 그대로 둡니다.
      */
-    val stayFactor: Double = 1.0
+    val stayFactor: Double = 1.0,
+    /**
+     * 출발하는 곳. 있으면 첫 정거장까지 가는 시간을 셉니다.
+     * 없으면(위치를 모르거나 너무 멀면) 첫 정거장에서 시작하는 것으로 봅니다.
+     */
+    val origin: LatLng? = null
 ) {
     companion object {
         /** "지금부터 일몰까지" 같은 기본 반나절 코스. */

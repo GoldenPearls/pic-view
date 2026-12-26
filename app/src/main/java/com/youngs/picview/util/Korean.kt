@@ -49,3 +49,13 @@ private fun String.keystrokes(): String = buildString {
  * 누른 차례로 견주어야 이런 중간 상태도 맞는 것으로 봅니다.
  */
 fun String.startsWithTyped(typed: String): Boolean = keystrokes().startsWith(typed.keystrokes())
+
+/**
+ * 이 말 어딘가에 [typed] 가 들어 있는지. 띄어쓰기는 보지 않고, 글자를 치는
+ * 중간 상태도 맞는 것으로 봅니다("우화ㅈ" → "우화정(내장산)").
+ */
+fun String.containsTyped(typed: String): Boolean {
+    val query = typed.filterNot { it.isWhitespace() }
+    val text = filterNot { it.isWhitespace() }
+    return query.isEmpty() || text.indices.any { text.substring(it).startsWithTyped(query) }
+}

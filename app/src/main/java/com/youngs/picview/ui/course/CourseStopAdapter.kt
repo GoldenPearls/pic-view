@@ -142,9 +142,12 @@ class CourseStopAdapter(
             val guide = SiseonGuide.byId(SiseonGuide.guideIdFor(stop.facts, stop.phase))
             tvStopGuide.text = context.getString(R.string.course_guide_format, guide.title)
 
+            val firstStop = currentList.indexOfFirst { it is CourseRow.Stop }
             rowStopTravel.isVisible = stop.travelMinutes > 0
             tvStopTravel.text = context.getString(
-                R.string.course_travel_format, stop.travelMinutes, stop.travelKm
+                if (position == firstStop) R.string.course_travel_first
+                else R.string.course_travel_format,
+                stop.travelMinutes, stop.travelKm
             )
 
             val stopCount = currentList.count { it is CourseRow.Stop }

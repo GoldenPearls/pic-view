@@ -73,6 +73,18 @@ object UserLocation {
     }
 
     /**
+     * [to] 로 떠날 때 출발지로 삼을 내 위치. 모르거나 너무 멀면 null 입니다.
+     *
+     * 서울에서 정읍 코스를 짜는 사람에게 첫 곳까지 네 시간을 셈하면 하루가
+     * 이동으로 끝납니다. 그때는 그 지역에 닿은 뒤부터의 코스로 봅니다.
+     */
+    fun startNear(to: LatLng, mode: TravelMode): LatLng? = current()?.takeIf {
+        estimateTravelMinutes(it.distanceKmTo(to), mode) <= NEAR_MINUTES
+    }
+
+    private const val NEAR_MINUTES = 90
+
+    /**
      * "내 위치에서 차로 8분" / "중심에서 차로 1시간 20분".
      * 카드·장소 고르기·지도 시트가 모두 이 한 문장을 씁니다.
      */

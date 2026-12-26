@@ -45,7 +45,10 @@ import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.TravelMode
 import com.youngs.picview.ui.region.bindRegionTitle
 import com.youngs.picview.util.applyTopSystemBarInset
+import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.byBatchim
+import com.youngs.picview.util.distanceKmTo
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -131,6 +134,15 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             resetPreview()
         }
         mainViewModel.spotData.observe(viewLifecycleOwner) { resetPreview() }
+
+        // 위치가 뒤늦게 잡히면 첫 곳까지 가는 시간을 넣어 다시 짭니다.
+        // 지도가 위치를 자주 갱신하므로 크게 움직였을 때만 합니다.
+        UserLocation.latLng.observe(viewLifecycleOwner) { here ->
+            here ?: return@observe
+            if (plannedFrom?.let { it.distanceKmTo(here) < MOVED_KM } == true) return@observe
+            plannedFrom = here
+            regeneratePreview()
+        }
 
         // 지역이 바뀌면 제목과, 골라 둔 날짜의 해도 그 지역 것으로 바꿉니다.
         CurrentRegion.live.observe(viewLifecycleOwner) { region ->
@@ -536,6 +548,9 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     /** "다른 코스 보기"가 올리는 변형 번호. 조건이 바뀌면 0으로 돌아갑니다. */
     private var variantIndex = 0
 
+    /** 마지막으로 코스를 짤 때의 내 위치. */
+    private var plannedFrom: LatLng? = null
+
     /** 지금 변형이 쓰는 촬영지 풀. 만들기·저장이 미리보기와 같은 코스를 쓰게 합니다. */
     private var variantPool: List<SpotItem> = emptyList()
 
@@ -657,7 +672,8 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
                 R.string.course_golden_tomorrow_action
             ) {
                 // 해 뜨는 순간이 골든아워의 시작이라 조금 앞서 닿게 합니다.
-                startAt = sunrise.minusMinutes(sunrise.minute % 10L).withSecond(0).withNano(0)
+                val leave = if (departurePoint() != null) sunrise.minusMinutes(30) else sunrise
+                startAt = leave.minusMinutes(leave.minute % 10L).withSecond(0).withNano(0)
                 changeDate(tomorrow)
             }
             return
@@ -739,7 +755,8 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
                 if (hours >= 8) 6 else if (hours >= 5) 5 else 3,
                 courseViewModel.pickedCount
             ),
-            stayFactor = stayFactor()
+            stayFactor = stayFactor(),
+            origin = departurePoint()
         )
     }
 
@@ -753,6 +770,10 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
      */
     private fun startTime(): LocalTime = startAt
         ?: if (tripDate == LocalDate.now()) nowRoundedUp() else LocalTime.of(9, 0)
+
+    /** 첫 곳까지 가는 시간을 셀 출발지. 이 지역 가까이에 있을 때만 씁니다. */
+    private fun departurePoint(): LatLng? =
+        CurrentRegion.value.center?.let { UserLocation.startNear(it, travelMode()) }
 
     private fun nowRoundedUp(): LocalTime {
         val now = LocalTime.now().withSecond(0).withNano(0)
@@ -819,6 +840,8 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         private val SAVED_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         private val PLAN_DAY: DateTimeFormatter =
             DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
+
+        private const val MOVED_KM = 1.0
 
         /** 둘러볼 시간 선택지의 실제 시간. [durationLabels] 와 순서가 같습니다. */
         private val DURATION_HOURS = listOf(2, 4, 6, 10)

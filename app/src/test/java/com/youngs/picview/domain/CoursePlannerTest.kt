@@ -2,10 +2,12 @@ package com.youngs.picview.domain
 
 import com.youngs.picview.domain.course.CoursePlanner
 import com.youngs.picview.domain.course.CourseRequest
+import com.youngs.picview.domain.course.shareText
 import com.youngs.picview.domain.light.LightPhase
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.TravelMode
+import com.youngs.picview.util.containsTyped
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -299,5 +301,40 @@ class CoursePlannerTest {
         assertEquals(course.stops.size - 1, next.stops.size)
         assertEquals(0, next.stops.first().travelMinutes)
         assertEquals(next.stops.sumOf { it.travelKm }, next.totalDistanceKm, 0.001)
+    }
+
+    @Test
+    fun `출발지를 알면 첫 곳까지 가는 시간을 센다`() {
+        val from = LocalTime.of(13, 0)
+        val origin = com.youngs.picview.util.LatLng(35.5697, 126.8560)
+        val request = request(from, LocalTime.of(21, 0), 3).copy(origin = origin)
+        val course = CoursePlanner.plan(allSpots, sun, request)
+        val first = course.stops.first()
+        assertTrue(first.travelMinutes > 0)
+        assertTrue(first.arriveAt >= from.plusMinutes(first.travelMinutes.toLong()))
+        assertReachable(course)
+
+        val next = CoursePlanner.replaceStop(course, 0, allSpots, request)
+        next?.stops?.first()?.let {
+            assertTrue(it.arriveAt >= from.plusMinutes(it.travelMinutes.toLong()))
+        }
+    }
+
+    @Test
+    fun `공유 글에는 날짜와 모든 정거장이 들어간다`() {
+        val course = CoursePlanner.plan(
+            allSpots, sun, request(LocalTime.of(13, 0), LocalTime.of(21, 0), 3)
+        )
+        val text = course.shareText(java.time.LocalDate.of(2026, 8, 4))
+        assertTrue(text.startsWith("8월 4일 (화) 출사 코스"))
+        course.stops.forEach { assertTrue(text.contains("${it.arriveAt} ${it.spot.title}")) }
+    }
+
+    @Test
+    fun `장소 이름은 띄어쓰기와 치는 도중을 가리지 않고 찾는다`() {
+        assertTrue("정읍 쌍화차거리".containsTyped("쌍화차 거"))
+        assertTrue("우화정(내장산)".containsTyped("내자"))
+        assertTrue("우화정(내장산)".containsTyped("우화ㅈ"))
+        assertTrue(!"성황산".containsTyped("내장"))
     }
 }

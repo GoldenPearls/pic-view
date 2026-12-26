@@ -38,6 +38,15 @@
             android:layout_marginStart="@dimen/space_xs"
             android:layout_weight="1"
             android:text="@string/course_result_title" />
+
+        <ImageButton
+            android:id="@+id/btn_result_share"
+            android:layout_width="@dimen/touch_target"
+            android:layout_height="@dimen/touch_target"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_share"
+            android:src="@drawable/ic_share"
+            app:tint="@color/text_primary" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView

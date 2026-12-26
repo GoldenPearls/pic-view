@@ -261,7 +261,8 @@ object CoursePlanner {
             .filter { !old.isHighlight || it.facts.facing != Facing.INDOOR }
             .mapNotNull { candidate ->
                 val travel = travelBetween(from, candidate, request)
-                val earliest = before?.let { it.leaveAt.minuteOfDay() + travel.minutes } ?: 0
+                val departAt = (before?.leaveAt ?: request.startTime).minuteOfDay()
+                val earliest = departAt + travel.minutes
                 val arriveAt = maxOf(old.arriveAt.minuteOfDay(), earliest)
                 val onward = to?.let { travelBetween(candidate, it, request).minutes } ?: 0
                 val stay = minOf(stayOf(candidate, request), limit - onward - arriveAt)
@@ -369,8 +370,8 @@ object CoursePlanner {
         to: Candidate,
         request: CourseRequest
     ): Travel {
-        if (from == null) return Travel(0, 0.0)
-        val straight = from.coords.distanceKmTo(to.coords)
+        val start = from?.coords ?: request.origin ?: return Travel(0, 0.0)
+        val straight = start.distanceKmTo(to.coords)
         // 표시 거리도 시간과 같은 기준(도로 환산)으로 맞춥니다.
         return Travel(
             minutes = estimateTravelMinutes(straight, request.travelMode),

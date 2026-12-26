@@ -1,6 +1,7 @@
 package com.youngs.picview.ui.course
 
 import com.youngs.picview.util.applyTopSystemBarInset
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -23,6 +24,7 @@ import com.youngs.picview.data.repository.planDate
 import com.youngs.picview.data.repository.toShootingCourse
 import com.youngs.picview.databinding.FragmentCourseResultBinding
 import com.youngs.picview.domain.course.ShootingCourse
+import com.youngs.picview.domain.course.shareText
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
@@ -91,9 +93,19 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
         binding.rvCourseStops.adapter = adapter
 
         binding.btnResultBack.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.btnResultShare.setOnClickListener { share() }
 
         val courseId = savedCourseId
         if (courseId != null) showSavedCourse(courseId) else showGeneratedCourse()
+    }
+
+    private fun share() {
+        val course = courseViewModel.course.value?.takeIf { !it.isEmpty } ?: return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, course.shareText(courseViewModel.planDate))
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.course_result_title)))
     }
 
     // ─────────────────── 방금 만든 코스 ───────────────────

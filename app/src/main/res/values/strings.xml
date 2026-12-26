@@ -223,6 +223,8 @@
     <string name="picker_entry_count">%1$d곳을 담았어요 · 순서는 빛이 정합니다</string>
     <string name="picker_title">어디를 다녀올까요</string>
     <string name="picker_sub">고르기만 하세요 · 순서는 빛이 세웁니다</string>
+    <string name="picker_search_hint">장소 이름으로 찾기</string>
+    <string name="picker_empty_search">찾는 곳이 없어요</string>
     <string name="picker_clear">비우기</string>
     <string name="picker_filter_all">전체</string>
     <string name="picker_filter_favorite">찜한 곳</string>
@@ -239,6 +241,7 @@
     <string name="course_dropped_hint">출발을 당기거나 둘러볼 시간을 늘리면 들어갈 수 있어요.</string>
     <string name="course_save">내 코스에 저장</string>
     <string name="course_saved">내 코스에 저장했어요</string>
+    <string name="course_travel_first">출발지에서 %1$d분 · %2$.1fkm</string>
     <string name="course_travel_format">이동 %1$d분 · %2$.1fkm</string>
     <string name="course_guide_format">추천 구도 · %1$s</string>
     <!-- 결과 요약 카드 — 이모지 대신 아이콘을 쓰므로 글자만 남깁니다. -->

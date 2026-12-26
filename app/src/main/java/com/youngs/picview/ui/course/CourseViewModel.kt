@@ -16,6 +16,7 @@ import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.UserLocation
 import kotlinx.coroutines.launch
 
 /** 코스 저장 진행 상태. */
@@ -74,9 +75,16 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     /** 결과 화면에서 날짜·시각을 고칠 수 있는 상태인지. 저장된 코스는 불가. */
     val canReschedule: Boolean get() = lastRequest != null
 
-    /** 지금 코스의 출발 시각. 날짜를 바꿔도 시각은 그대로 이어 갑니다. */
+    /**
+     * 지금 코스의 출발 시각. 날짜를 바꿔도 시각은 그대로 이어 갑니다.
+     *
+     * 출발지를 알면 첫 도착에 맞춰 실제로 나서야 하는 시각입니다. 07:10 에
+     * 나가도 된다고 했어도 일출까지 17분 거리면 07:24 라고 말합니다.
+     */
     val startTime: java.time.LocalTime?
-        get() = lastRequest?.startTime
+        get() = lastRequest?.let { request ->
+            _course.value?.takeIf { request.origin != null }?.departAt() ?: request.startTime
+        }
 
     /** 다시 짜는 중인지. 천문 조회가 끼어 있어 즉시 끝나지 않습니다. */
     private val _rescheduling = MutableLiveData(false)
@@ -266,7 +274,11 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         narrationJob?.cancel()
         _narrating.value = false
 
-        val start = course.startTime
+        // 저장할 때 출발지에서 걸린 시간이 있었으면, 지금 위치가 가까울 때만 이어 씁니다.
+        val origin = course.stops.firstOrNull()?.takeIf { it.travelMinutes > 0 }
+            ?.let { LatLng.parseOrNull(it.spot.mapy, it.spot.mapx) }
+            ?.let { UserLocation.startNear(it, course.travelMode) }
+        val start = if (origin != null) course.departAt() else course.startTime
         val end = course.endTime
         lastRequest = if (lastSpots.isEmpty() || start == null || end == null || end <= start) {
             // 되살릴 수 없으면 조용히 못 고치는 상태로 둡니다.
@@ -277,7 +289,8 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 startTime = start,
                 endTime = end,
                 travelMode = course.travelMode,
-                maxStops = course.stops.size.coerceAtLeast(1)
+                maxStops = course.stops.size.coerceAtLeast(1),
+                origin = origin
             )
         }
 
@@ -321,6 +334,12 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         applyEdit(CoursePlanner.removeStop(course, course.indexOf(stop), request), stop.spot.contentId)
     }
 
+    /** 집을 나서는 시각. 첫 도착에서 거기까지 가는 시간을 뺍니다. */
+    private fun ShootingCourse.departAt(): java.time.LocalTime? = stops.firstOrNull()?.let {
+        val depart = it.arriveAt.minusMinutes(it.travelMinutes.toLong())
+        if (depart > it.arriveAt) it.arriveAt else depart
+    }
+
     private fun ShootingCourse.indexOf(stop: CourseStop) =
         stops.indexOfFirst { it.spot.contentId == stop.spot.contentId }
 
@@ -330,7 +349,7 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         // 날짜를 바꿔 다시 짤 때도 손본 구성이 이어지게 합니다.
         lastSpots = next.stops.map { it.spot }
         lastRequest = lastRequest?.let {
-            it.copy(startTime = next.startTime ?: it.startTime, maxStops = next.stops.size)
+            it.copy(startTime = next.departAt() ?: it.startTime, maxStops = next.stops.size)
         }
         _saved.value = SaveState.IDLE
 
