@@ -85,7 +85,10 @@ object FavoriteSpots {
                 tip = "",
                 imageUrl = item.firstimage.orEmpty(),
                 mapx = item.mapx.orEmpty(),
-                mapy = item.mapy.orEmpty()
+                mapy = item.mapy.orEmpty(),
+                classCode = item.classCode.orEmpty(),
+                regionKey = item.regnCode?.takeIf { it.isNotBlank() }
+                    ?.let { "$it-${item.signguCode.orEmpty()}" }
             )
         )
     }

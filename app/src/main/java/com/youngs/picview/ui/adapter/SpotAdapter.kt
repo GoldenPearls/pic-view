@@ -51,7 +51,7 @@ class SpotAdapter(
     override fun onBindViewHolder(holder: SpotViewHolder, position: Int) {
         val item = getItem(position)
         val context = holder.itemView.context
-        val facts = SpotFactsTable.of(item.title, item.contentTypeId)
+        val facts = SpotFactsTable.of(item)
 
         with(holder.binding) {
             tvSpotTitle.text = item.title

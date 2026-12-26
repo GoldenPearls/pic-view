@@ -196,6 +196,8 @@ object AppPrefs {
     fun favoriteSnapshot(context: Context, contentId: String): SpotItem? =
         prefs(context).getString(KEY_FAVORITE_SNAPSHOT_PREFIX + contentId, null)
             ?.let { runCatching { gson.fromJson(it, SpotItem::class.java) }.getOrNull() }
+            // 분류 코드가 생기기 전의 스냅샷은 Gson 이 null 을 채웁니다.
+            ?.let { if ((it.classCode as String?) == null) it.copy(classCode = "") else it }
 
     private val gson by lazy { Gson() }
 

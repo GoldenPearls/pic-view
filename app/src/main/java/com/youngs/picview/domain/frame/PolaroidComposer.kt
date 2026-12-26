@@ -34,6 +34,7 @@ object PolaroidComposer {
     /**
      * @param photo 원본 사진
      * @param theme 프레임 테마
+     * @param tagline 날짜 아래 작은 문구
      * @param place 장소 이름
      * @param dateText "2026.08.12" 형태
      * @param artwork 손그림 프레임 아트워크. 있으면 시안 원본에 사진만 끼웁니다.
@@ -42,6 +43,7 @@ object PolaroidComposer {
     fun compose(
         photo: Bitmap,
         theme: FrameTheme,
+        tagline: String,
         place: String,
         dateText: String,
         titleTypeface: Typeface? = null,
@@ -136,7 +138,7 @@ object PolaroidComposer {
 
         canvas.drawText(dateText, textLeft, captionTop + 132f, datePaint)
         canvas.drawText(
-            theme.tagline,
+            tagline,
             textLeft, captionTop + 178f, captionPaint
         )
 

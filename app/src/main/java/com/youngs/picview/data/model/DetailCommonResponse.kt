@@ -31,5 +31,8 @@ data class DetailItem(
     @SerializedName("firstimage") val firstimage: String? = null,
     @SerializedName("mapx") val mapx: String? = null,
     @SerializedName("mapy") val mapy: String? = null,
-    @SerializedName("contenttypeid") val contenttypeid: String? = null
+    @SerializedName("contenttypeid") val contenttypeid: String? = null,
+    @SerializedName("lDongRegnCd") val regnCode: String? = null,
+    @SerializedName("lDongSignguCd") val signguCode: String? = null,
+    @SerializedName("lclsSystm3") val classCode: String? = null
 )

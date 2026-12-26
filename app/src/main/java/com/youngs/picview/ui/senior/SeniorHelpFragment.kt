@@ -16,6 +16,7 @@ import com.youngs.picview.databinding.FragmentSeniorHelpBinding
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.FontStep
+import com.youngs.picview.domain.region.RegionPacks
 import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.UserLocation
 
@@ -50,16 +51,14 @@ class SeniorHelpFragment : Fragment(R.layout.fragment_senior_help), MainActivity
 
     // ─────────────────────── 전화 ───────────────────────
 
-    /** 정읍은 시 안내소로, 다른 지역은 전국 공통 1330 으로 겁니다. */
+    /** 지역 안내소를 아는 곳은 거기로, 모르는 곳은 전국 공통 1330 으로 겁니다. */
     private val touristNumber: String
-        get() = if (CurrentRegion.value.isJeongeup) TOURIST_INFO_NUMBER else KOREA_TRAVEL_NUMBER
+        get() = RegionPacks.of(CurrentRegion.value)?.touristInfo?.phone ?: KOREA_TRAVEL_NUMBER
 
     private fun setupCalls() {
         CurrentRegion.live.observe(viewLifecycleOwner) { region ->
-            binding.tvTouristInfo.setText(
-                if (region.isJeongeup) R.string.senior_tourist_info
-                else R.string.senior_korea_travel_info
-            )
+            binding.tvTouristInfo.text = RegionPacks.of(region)?.touristInfo?.name
+                ?: getString(R.string.senior_korea_travel_info)
             binding.tvTouristNumber.text = touristNumber
         }
         binding.btnCallInfo.setOnClickListener {
@@ -163,8 +162,6 @@ class SeniorHelpFragment : Fragment(R.layout.fragment_senior_help), MainActivity
     }
 
     companion object {
-        /** 정읍시 관광안내소 (스펙 §17-7) */
-        private const val TOURIST_INFO_NUMBER = "063-539-5638"
         private const val KOREA_TRAVEL_NUMBER = "1330"
         private const val EMERGENCY_NUMBER = "119"
     }

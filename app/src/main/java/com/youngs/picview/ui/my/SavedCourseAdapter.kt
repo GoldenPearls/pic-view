@@ -49,7 +49,8 @@ class SavedCourseAdapter(
                 if (hours > 0) append("${hours}시간 ")
                 append("${minutes}분")
             }
-            tvSavedDate.text = "$date 저장 · ${stops.size}곳 · $duration"
+            val region = if (course.regionName.isBlank()) "" else "${course.regionName} · "
+            tvSavedDate.text = "$region$date 저장 · ${stops.size}곳 · $duration"
 
             tvSavedSummary.text = course.summary
 

@@ -171,7 +171,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
             return
         }
 
-        val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+        val facts = SpotFactsTable.of(spot)
         binding.tvHeroTitle.text = spot.title
         binding.tvHeroReason.text = facts.note
         binding.tvHeroTime.text = arriveText(context, viewModel.sunTimes, facts.bestPhase)
@@ -323,7 +323,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
     private fun openGuide() {
         val spot = topSpot
         val intent = if (spot != null) {
-            val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+            val facts = SpotFactsTable.of(spot)
             SiseonGuideActivity.intent(
                 requireContext(),
                 spotTitle = spot.title,

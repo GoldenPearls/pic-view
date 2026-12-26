@@ -1,9 +1,14 @@
 package com.youngs.picview.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+
+/** 전국으로 넓히기 전(DB 6 까지)의 기록이 속한 지역. 그때는 정읍뿐이었습니다. */
+internal const val LEGACY_REGION_KEY = "52-180"
+internal const val LEGACY_REGION_NAME = "정읍"
 
 /**
  * 저장한 출사 코스.
@@ -32,7 +37,10 @@ data class SavedCourseEntity(
      * 출사 예정일(epoch day). 0 이면 옛 데이터 — 저장한 날로 봅니다.
      * 코스 탭이 "오늘의 출사 계획"을 가려내는 데 씁니다.
      */
-    val planDateEpochDay: Long = 0
+    val planDateEpochDay: Long = 0,
+    /** 이 코스의 지역(Region.key)과 짧은 이름. 알 수 없으면 빈 문자열입니다. */
+    @ColumnInfo(defaultValue = LEGACY_REGION_KEY) val regionKey: String,
+    @ColumnInfo(defaultValue = LEGACY_REGION_NAME) val regionName: String
 )
 
 /** 저장한 코스의 정거장 하나. */
@@ -73,7 +81,8 @@ data class SavedStopEntity(
     val facingName: String,
     val guideName: String,
     val reason: String,
-    val isHighlight: Boolean
+    val isHighlight: Boolean,
+    @ColumnInfo(defaultValue = "") val classCode: String = ""
 )
 
 /**
@@ -103,7 +112,12 @@ data class VisitLogEntity(
      * 여기에는 가리키는 주소만 둡니다. 앱이 사진을 복사해 보관하면 용량이
      * 두 배가 되고, 갤러리에서 지운 사진이 앱에만 남는 문제가 생깁니다.
      */
-    val photoUri: String? = null
+    val photoUri: String? = null,
+    /** 이 장소의 지역(Region.key)과 짧은 이름. 알 수 없으면 빈 문자열입니다. */
+    @ColumnInfo(defaultValue = LEGACY_REGION_KEY) val regionKey: String,
+    @ColumnInfo(defaultValue = LEGACY_REGION_NAME) val regionName: String,
+    /** 관광공사 세부 분류. 이름만으로 갈리지 않는 곳(용두암)을 가를 때 씁니다. */
+    @ColumnInfo(defaultValue = "") val classCode: String = ""
 )
 
 /**

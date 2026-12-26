@@ -1,10 +1,10 @@
 package com.youngs.picview.domain.mission
 
-import androidx.annotation.DrawableRes
 import com.youngs.picview.R
 import com.youngs.picview.data.local.VisitLogEntity
 import com.youngs.picview.domain.light.LightPhase
-import com.youngs.picview.domain.region.Region
+import com.youngs.picview.domain.region.ContentImage
+import com.youngs.picview.domain.region.RegionPacks
 import com.youngs.picview.domain.season.Season
 import java.time.Instant
 import java.time.LocalDateTime
@@ -25,8 +25,8 @@ import java.time.ZoneId
  * 두 시간대에 찍었는지, 같은 계절에 몇 장인지) 단순 필터로는 부족합니다.
  * 그래서 미션이 세는 함수를 직접 들고 있습니다.
  *
- * @param places  이 미션을 수행할 수 있는 장소 이름 조각. 비어 있으면
- *                어디서나 가능합니다. 장소 상세 화면이 이 값으로 거릅니다.
+ * @param isPlace 이 장소에서 할 수 있는 미션인지. 기본은 어디서나 가능입니다.
+ *                장소 상세 화면이 이 값으로 거릅니다.
  * @param countOf 조건을 얼마나 채웠는지 세는 함수.
  */
 data class Mission(
@@ -55,17 +55,13 @@ data class Mission(
      * 똑같아집니다. 미션마다 다른 그림이라야 "무엇을 모았는지"가 보이고,
      * 모으는 재미도 거기서 나옵니다.
      */
-    @DrawableRes val stampRes: Int,
+    val stamp: ContentImage,
     val target: Int,
-    val places: List<String> = emptyList(),
-    /** 정읍의 특정 장소에서만 할 수 있는 미션. 다른 지역에서는 권하지 않습니다. */
-    val jeongeupOnly: Boolean = false,
+    /** 지역 팩의 미션이 대신하는 공용 미션의 id. */
+    val replaces: String? = null,
+    val isPlace: (title: String, regionKey: String) -> Boolean = { _, _ -> true },
     val countOf: (List<VisitLogEntity>) -> Int
 ) {
-    /** 이 미션을 [spotTitle] 장소에서 할 수 있는지. */
-    fun availableAt(spotTitle: String): Boolean =
-        places.isEmpty() || places.any { spotTitle.contains(it) }
-
     fun progressOf(visits: List<VisitLogEntity>): MissionProgress {
         val current = countOf(visits).coerceAtMost(target)
         return MissionProgress(
@@ -76,6 +72,49 @@ data class Mission(
             } else null
         )
     }
+
+    companion object {
+        /** 지역 팩의 미션. 갈래와 (따로 없으면) 스탬프 그림은 대신하는 공용 미션을 따릅니다. */
+        fun ofPlace(
+            regionKey: String,
+            id: String,
+            replaces: String,
+            title: String,
+            requirement: String,
+            nextHint: String,
+            badge: String,
+            tags: List<String>,
+            stamp: ContentImage?,
+            target: Int,
+            rule: PlaceRule,
+            places: List<String>
+        ): Mission {
+            val base = Missions.COMMON.first { it.id == replaces }
+            return Mission(
+                id = id,
+                type = base.type,
+                title = title,
+                requirement = requirement,
+                nextHint = nextHint,
+                badge = badge,
+                tags = tags,
+                stamp = stamp ?: base.stamp,
+                target = target,
+                replaces = replaces,
+                isPlace = { spot, region -> region == regionKey && places.any { spot.contains(it) } },
+                countOf = Missions.counter(rule, regionKey, places)
+            )
+        }
+    }
+}
+
+/** 지역 팩의 미션이 고를 수 있는 판정 방법. */
+enum class PlaceRule {
+    /** 정해진 장소에서 이번 계절에 남긴 사진 수. */
+    SEASON_AT_PLACE,
+
+    /** 정해진 장소 가운데 사진을 남긴 서로 다른 곳의 수. */
+    DISTINCT_PLACES
 }
 
 data class MissionProgress(
@@ -123,16 +162,29 @@ object Missions {
     /**
      * 물이 있는 곳.
      *
-     * 관광공사 분류에 "수변"이 없어서 이름으로 거릅니다. 정읍의 수변
-     * 촬영지는 대부분 이름에 물이 들어갑니다(옥정호·내장저수지·용추폭포).
+     * 방문 기록에는 분류가 없어서 이름으로 거릅니다. 수변 촬영지는 대부분
+     * 이름에 물이 들어갑니다. 이름에 드러나지 않는 곳(피향정 연못)은 지역
+     * 팩이 알려 줍니다.
      */
-    val WATER_PLACES = listOf(
-        "옥정호", "저수지", "연못", "폭포", "호수", "지방정원", "피향정"
+    private val WATER_WORDS = listOf(
+        "저수지", "연못", "폭포", "호수", "계곡", "습지", "해변", "해수욕장", "포구"
     )
 
-    private val HERITAGE_SITES = listOf("무성서원", "피향정", "정읍사문화공원", "정읍사 문화공원")
+    private fun isWater(title: String, regionKey: String): Boolean =
+        WATER_WORDS.any { title.contains(it) } || title.endsWith("호") ||
+            RegionPacks.of(regionKey)?.waterPlaces.orEmpty().any { title.contains(it) }
 
-    val ALL: List<Mission> = listOf(
+    private val OLD_PLACE_WORDS = listOf(
+        "서원", "향교", "고택", "종택", "읍성", "산성", "한옥마을", "객사", "관아"
+    )
+
+    private fun isOldPlace(title: String) = OLD_PLACE_WORDS.any { title.contains(it) }
+
+    private fun isThisSeason(visit: VisitLogEntity) =
+        Season.of(timeOf(visit).toLocalDate()) == Season.now()
+
+    /** 어느 지역에서나 할 수 있는 미션. 지역 팩의 미션이 이 중 일부를 대신합니다. */
+    val COMMON: List<Mission> = listOf(
 
         Mission(
             id = "light_hunter",
@@ -142,7 +194,7 @@ object Missions {
             nextHint = "다음 황금시간에 한 장 더 남겨보세요",
             badge = "황금빛 수집가",
             tags = listOf("황금시간", "고득점", "빛"),
-            stampRes = R.drawable.stamp_light_hunter,
+            stamp = ContentImage(R.drawable.stamp_light_hunter),
             target = 2,
             countOf = { visits ->
                 visits.withPhoto().count { phaseOf(it)?.isGolden == true && it.score >= 70 }
@@ -157,14 +209,10 @@ object Missions {
             nextHint = "바람이 잔잔한 이른 아침에 수면이 가장 잘 비칩니다",
             badge = "수면의 관찰자",
             tags = listOf("물가", "반사", "잔잔한 아침"),
-            stampRes = R.drawable.stamp_water_mirror,
+            stamp = ContentImage(R.drawable.stamp_water_mirror),
             target = 3,
-            places = WATER_PLACES,
-            countOf = { visits ->
-                visits.withPhoto().count { visit ->
-                    WATER_PLACES.any { visit.title.contains(it) }
-                }
-            }
+            isPlace = ::isWater,
+            countOf = { visits -> visits.withPhoto().count { isWater(it.title, it.regionKey) } }
         ),
 
         Mission(
@@ -175,7 +223,7 @@ object Missions {
             nextHint = "아침에 찍은 곳을 저녁에 한 번 더 찾아가 보세요",
             badge = "하루의 기록자",
             tags = listOf("같은 장소", "아침", "저녁"),
-            stampRes = R.drawable.stamp_morning_evening,
+            stamp = ContentImage(R.drawable.stamp_morning_evening),
             target = 2,
             countOf = { visits ->
                 // 장소별로 묶어, 아침과 저녁 사진을 **둘 다** 가진 곳을 찾습니다.
@@ -200,7 +248,7 @@ object Missions {
             nextHint = "일몰 직후 25분 동안만 열리는 시간입니다",
             badge = "블루아워 관찰자",
             tags = listOf("블루아워", "짧은 시간", "삼각대"),
-            stampRes = R.drawable.stamp_blue_hour,
+            stamp = ContentImage(R.drawable.stamp_blue_hour),
             target = 1,
             countOf = { visits ->
                 visits.withPhoto().count {
@@ -210,23 +258,18 @@ object Missions {
         ),
 
         Mission(
-            id = "naejangsan_season",
+            id = "season_diary",
             type = MissionType.SEASON,
-            title = "내장산 계절 관찰일지",
-            requirement = "이번 계절의 내장산에서 나뭇잎·능선·길을 3장 남기기",
-            nextHint = "같은 계절 안에 세 장을 모아야 변화가 보입니다",
+            title = "계절 관찰일지",
+            requirement = "마음에 든 한 곳을 이번 계절에 세 번 찾아가 사진 남기기",
+            nextHint = "같은 자리에 다시 서면 달라진 것이 보입니다",
             badge = "계절 수집가",
-            tags = listOf("내장산", "계절", "관찰"),
-            stampRes = R.drawable.stamp_naejangsan_season,
+            tags = listOf("한 장소", "계절", "관찰"),
+            stamp = ContentImage(R.drawable.stamp_season_diary),
             target = 3,
-            places = listOf("내장산"),
-            jeongeupOnly = true,
             countOf = { visits ->
-                val now = Season.now()
-                visits.withPhoto().count { visit ->
-                    visit.title.contains("내장산") &&
-                        Season.of(timeOf(visit).toLocalDate()) == now
-                }
+                visits.withPhoto().filter(::isThisSeason)
+                    .groupingBy { it.contentId }.eachCount().values.maxOrNull() ?: 0
             }
         ),
 
@@ -238,28 +281,24 @@ object Missions {
             nextHint = "일기에서 사진을 눌러 프레임을 입혀보세요",
             badge = "나만의 큐레이터",
             tags = listOf("프레임", "엽서", "기록"),
-            stampRes = R.drawable.stamp_postcard,
+            stamp = ContentImage(R.drawable.stamp_postcard),
             target = 3,
             countOf = { visits -> visits.withPhoto().size }
         ),
 
         Mission(
-            id = "heritage",
+            id = "old_scene",
             type = MissionType.PLACE,
-            title = "정읍의 오래된 장면",
-            requirement = "무성서원·피향정·정읍사 문화공원 중 두 곳의 건축 디테일 담기",
-            nextHint = "처마 끝과 기와의 결을 가까이 담아보세요",
+            title = "오래된 장면",
+            requirement = "서원·향교·고택·성곽 중 두 곳의 건축 디테일 담기",
+            nextHint = "처마 끝과 돌담의 결을 가까이 담아보세요",
             badge = "유산 아카이버",
-            tags = listOf("무성서원", "피향정", "건축"),
-            stampRes = R.drawable.stamp_heritage,
+            tags = listOf("고택", "성곽", "건축"),
+            stamp = ContentImage(R.drawable.stamp_heritage),
             target = 2,
-            places = HERITAGE_SITES,
-            jeongeupOnly = true,
+            isPlace = { title, _ -> isOldPlace(title) },
             countOf = { visits ->
-                visits.withPhoto()
-                    .filter { visit -> HERITAGE_SITES.any { visit.title.contains(it) } }
-                    .distinctBy { it.contentId }
-                    .size
+                visits.withPhoto().filter { isOldPlace(it.title) }.distinctBy { it.contentId }.size
             }
         ),
 
@@ -271,7 +310,7 @@ object Missions {
             nextHint = "오전·오후·저녁으로 나눠 세 곳을 이어보세요",
             badge = "빛의 길잡이",
             tags = listOf("하루", "세 곳", "이동"),
-            stampRes = R.drawable.stamp_light_route,
+            stamp = ContentImage(R.drawable.stamp_light_route),
             target = 3,
             countOf = { visits ->
                 // 하루 안에 몇 곳을 이었는지. 날짜별로 묶어 가장 많은 날을 씁니다.
@@ -283,26 +322,45 @@ object Missions {
         )
     )
 
-    /** 전체 장면 수. "장면 6 / 24" 의 분모입니다. */
-    val totalScenes: Int get() = ALL.sumOf { it.target }
+    /** 지역 팩의 미션이 장면을 세는 법. [regionKey] 의 기록만 셉니다. */
+    internal fun counter(
+        rule: PlaceRule, regionKey: String, places: List<String>
+    ): (List<VisitLogEntity>) -> Int = { visits ->
+        val there = visits.withPhoto().filter { visit ->
+            visit.regionKey == regionKey && places.any { visit.title.contains(it) }
+        }
+        when (rule) {
+            PlaceRule.SEASON_AT_PLACE -> there.count(::isThisSeason)
+            PlaceRule.DISTINCT_PLACES -> there.distinctBy { it.contentId }.size
+        }
+    }
 
-    fun progress(visits: List<VisitLogEntity>): List<MissionProgress> =
-        ALL.map { it.progressOf(visits) }
+    /** 이 지역에서 권하는 미션. 팩의 미션은 자기가 대신하는 공용 미션 자리에 들어갑니다. */
+    fun forRegion(regionKey: String): List<Mission> {
+        val local = RegionPacks.of(regionKey)?.missions.orEmpty().associateBy { it.replaces }
+        return COMMON.map { local[it.id] ?: it }
+    }
+
+    /**
+     * 고른 지역에서 보여 줄 진행도.
+     *
+     * 다른 지역에서 채운 장면도 남깁니다. 지역을 바꿨다고 모은 스탬프가
+     * 사라지면 안 됩니다.
+     */
+    fun progress(visits: List<VisitLogEntity>, regionKey: String): List<MissionProgress> {
+        val here = forRegion(regionKey)
+        val elsewhere = visits.filter { it.regionKey != regionKey }
+        val earnedElsewhere = (COMMON + RegionPacks.all.flatMap { it.missions })
+            .filter { it !in here && it.countOf(elsewhere) > 0 }
+
+        return (here + earnedElsewhere).map { it.progressOf(visits) }
             // 진행 중인 것을 맨 위로 올립니다. 완료한 것은 이미 한 일이고,
             // 손도 안 댄 것보다 반쯤 채운 것이 더 하고 싶어집니다.
             .sortedWith(
                 compareBy<MissionProgress> { it.isComplete }
                     .thenByDescending { if (it.current > 0) it.ratio else -1f }
             )
-
-    /**
-     * 고른 지역에서 보여 줄 진행도.
-     *
-     * 정읍 전용 미션은 정읍에서만 권하되, 이미 채운 장면은 어디에 있든
-     * 남깁니다. 지역을 바꿨다고 모은 스탬프가 사라지면 안 됩니다.
-     */
-    fun progress(visits: List<VisitLogEntity>, region: Region): List<MissionProgress> =
-        progress(visits).filter { !it.mission.jeongeupOnly || region.isJeongeup || it.current > 0 }
+    }
 
     /**
      * 이 장소에서 지금 할 수 있는 미션.
@@ -312,11 +370,13 @@ object Missions {
      */
     fun forPlace(
         spotTitle: String,
+        /** 고른 지역이 아니라 이 장소가 속한 지역. */
+        regionKey: String,
         visits: List<VisitLogEntity>,
         phase: LightPhase,
         limit: Int = 3
-    ): List<MissionProgress> = progress(visits)
-        .filter { it.mission.availableAt(spotTitle) && !it.isComplete }
+    ): List<MissionProgress> = forRegion(regionKey).map { it.progressOf(visits) }
+        .filter { it.mission.isPlace(spotTitle, regionKey) && !it.isComplete }
         .sortedWith(
             compareByDescending<MissionProgress> { fitsNow(it.mission, phase) }
                 .thenByDescending { it.ratio }

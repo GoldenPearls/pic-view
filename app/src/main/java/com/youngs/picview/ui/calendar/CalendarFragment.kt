@@ -19,6 +19,9 @@ import com.youngs.picview.databinding.ItemSeasonHighlightBinding
 import com.youngs.picview.domain.season.Season
 import com.youngs.picview.domain.season.SeasonHighlight
 import com.youngs.picview.domain.season.SeasonHighlights
+import com.youngs.picview.domain.season.SeasonPicks
+import com.youngs.picview.ui.model.SpotItem
+import com.bumptech.glide.Glide
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
 import java.time.LocalDate
@@ -56,22 +59,15 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         binding.tvCalendarTitle.text = getString(R.string.calendar_title, regionName)
         setupStats()
 
+        binding.rvCalendar.adapter = adapter
         if (highlights.isEmpty()) {
-            listOf(
-                binding.cardCalendarNow, binding.chipsSeason, binding.cardCalendarMonth,
-                binding.tvNowGo, binding.rvCalendar, binding.tvCalendarDisclaimer
-            ).forEach { it.isVisible = false }
-            binding.tvCalendarNoSeason.isVisible = true
-            binding.tvCalendarNoSeason.text = getString(R.string.calendar_no_season, regionName)
+            setupPicks(regionName)
             return
         }
 
-        val adapter = HighlightAdapter { openSpot(it) }
-        binding.rvCalendar.adapter = adapter
-
         binding.chipsSeason.setOnCheckedStateChangeListener { _, checked ->
             val season = seasonOf(checked.firstOrNull()) ?: return@setOnCheckedStateChangeListener
-            adapter.submitList(SeasonHighlights.of(season, highlights))
+            adapter.submitList(rowsOf(season))
             // 계절을 바꾸면 히어로와 달력도 그 계절로 옮깁니다. 가을을 눌렀는데
             // 달력이 1월에 머물면 점이 하나도 안 보입니다.
             shownMonth = season.monthToShow(YearMonth.now())
@@ -91,10 +87,93 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         // 지난 일정표가 됩니다.
         val now = firstSeasonWithSomethingLeft()
         binding.chipsSeason.check(chipOf(now))
-        adapter.submitList(SeasonHighlights.of(now, highlights))
+        adapter.submitList(rowsOf(now))
         renderMonth()
         renderHeadline(now)
         binding.tvNowGo.text = "${now.emoji} " + getString(R.string.calendar_now_go)
+    }
+
+    private val adapter = SeasonRowAdapter()
+
+    private fun rowsOf(season: Season): List<SeasonRow> {
+        val today = LocalDate.now()
+        val fmt = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+        return SeasonHighlights.of(season, highlights).map { item ->
+            SeasonRow(
+                id = item.id,
+                emoji = item.emoji,
+                title = item.title,
+                period = getString(
+                    R.string.calendar_period_subject,
+                    item.peakStart.atYear(today.year).format(fmt),
+                    item.peakEnd.atYear(today.year).format(fmt),
+                    item.subject
+                ),
+                tip = item.tip,
+                badge = if (item.isPeakNow(today)) getString(R.string.calendar_peak_now)
+                else getString(R.string.calendar_dday, item.daysUntilPeak(today)),
+                onClick = { openSpot(item) }
+            )
+        }
+    }
+
+    // ─────────────────────── 절정 시기를 모르는 지역 ───────────────────────
+
+    /**
+     * 날짜 대신 계절에 어울리는 곳을 보여 줍니다.
+     *
+     * 다른 지역의 절정 날짜를 빌려 오지 않으므로 달력과 D-day 는 없습니다.
+     */
+    private fun setupPicks(regionName: String) {
+        binding.cardCalendarMonth.isVisible = false
+        binding.tvCalendarNowPeriod.isVisible = false
+        binding.tvCalendarDisclaimer.text = getString(R.string.calendar_no_season, regionName)
+
+        binding.chipsSeason.setOnCheckedStateChangeListener { _, checked ->
+            seasonOf(checked.firstOrNull())?.let(::renderPicks)
+        }
+        binding.chipsSeason.check(chipOf(Season.now()))
+        mainViewModel.spotData.observe(viewLifecycleOwner) {
+            renderPicks(seasonOf(binding.chipsSeason.checkedChipId) ?: Season.now())
+        }
+    }
+
+    private fun renderPicks(season: Season) {
+        val picks = SeasonPicks.of(season, mainViewModel.spotData.value.orEmpty())
+        val lead = picks.firstOrNull()
+
+        binding.cardCalendarNow.isVisible = lead != null
+        binding.tvCalendarNoSeason.isVisible = lead == null
+        binding.tvCalendarNoSeason.setText(R.string.calendar_pick_empty)
+        binding.tvNowGo.isVisible = picks.size > 1
+        binding.tvNowGo.text = "${season.emoji} " +
+            getString(R.string.calendar_pick_title, season.label, CurrentRegion.value.shortName)
+
+        // 첫 곳은 위의 큰 카드가 보여 주므로 목록에서는 뺍니다.
+        adapter.submitList(picks.drop(1).map { pick ->
+            SeasonRow(
+                id = pick.spot.contentId,
+                emoji = pick.emoji,
+                title = pick.spot.title,
+                period = pick.subject,
+                tip = pick.tip,
+                badge = null,
+                onClick = { openDetail(pick.spot) }
+            )
+        })
+        if (lead == null) return
+
+        Glide.with(binding.ivCalendarHero)
+            .load(lead.spot.imageUrl.takeIf { it.isNotBlank() })
+            .placeholder(R.drawable.bg_image_placeholder)
+            .error(R.drawable.bg_image_placeholder)
+            .centerCrop()
+            .into(binding.ivCalendarHero)
+        binding.tvCalendarDday.text = getString(R.string.calendar_pick_badge, season.label)
+        binding.tvCalendarNowTitle.text = lead.spot.title
+        binding.tvCalendarNowTip.text = lead.tip
+        binding.cardCalendarNow.setOnClickListener { openDetail(lead.spot) }
+        binding.btnCalendarPoint.setOnClickListener { openDetail(lead.spot) }
     }
 
     // ─────────────────────── 오늘의 지표 ───────────────────────
@@ -244,14 +323,7 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
     private fun renderHeadlineFor(next: SeasonHighlight, date: LocalDate) {
         val today = LocalDate.now()
 
-        binding.ivCalendarHero.setImageResource(
-            when (next.season) {
-                Season.SPRING -> R.drawable.season_spring
-                Season.SUMMER -> R.drawable.season_summer
-                Season.AUTUMN -> R.drawable.season_autumn
-                Season.WINTER -> R.drawable.season_winter
-            }
-        )
+        binding.ivCalendarHero.setImageResource(next.season.photoRes)
 
         val fmt = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
         binding.tvCalendarDday.text = when {
@@ -289,6 +361,10 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         val spot = mainViewModel.spotData.value
             ?.firstOrNull { it.title.contains(highlight.spotKeyword) }
             ?: return
+        openDetail(spot)
+    }
+
+    private fun openDetail(spot: SpotItem) {
         (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(spot))
     }
 
@@ -327,9 +403,19 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
     }
 }
 
-private class HighlightAdapter(
-    private val onClick: (SeasonHighlight) -> Unit
-) : ListAdapter<SeasonHighlight, HighlightAdapter.VH>(DIFF) {
+/** 목록 한 줄. 절정 시기를 아는 지역과 모르는 지역이 같은 카드를 씁니다. */
+private class SeasonRow(
+    val id: String,
+    val emoji: String,
+    val title: String,
+    val period: String,
+    val tip: String,
+    /** "D-12" 처럼 날짜를 아는 경우에만. */
+    val badge: String?,
+    val onClick: () -> Unit
+)
+
+private class SeasonRowAdapter : ListAdapter<SeasonRow, SeasonRowAdapter.VH>(DIFF) {
 
     class VH(val binding: ItemSeasonHighlightBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -339,42 +425,25 @@ private class HighlightAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
-        val context = holder.itemView.context
-        val today = LocalDate.now()
-        val fmt = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
-        val year = today.year
-
         with(holder.binding) {
             tvSeasonEmoji.text = item.emoji
             tvSeasonTitle.text = item.title
             tvSeasonTip.text = item.tip
-
-            tvSeasonPeriod.text = context.getString(
-                R.string.calendar_period_subject,
-                item.peakStart.atYear(year).format(fmt),
-                item.peakEnd.atYear(year).format(fmt),
-                item.subject
-            )
-
-            val peakNow = item.isPeakNow(today)
-            tvSeasonDday.text = if (peakNow) {
-                context.getString(R.string.calendar_peak_now)
-            } else {
-                context.getString(R.string.calendar_dday, item.daysUntilPeak(today))
-            }
-            tvSeasonDday.isVisible = true
-
-            root.setOnClickListener { onClick(item) }
+            tvSeasonPeriod.text = item.period
+            tvSeasonDday.text = item.badge.orEmpty()
+            tvSeasonDday.isVisible = item.badge != null
+            root.setOnClickListener { item.onClick() }
         }
     }
 
     companion object {
-        private val DIFF = object : DiffUtil.ItemCallback<SeasonHighlight>() {
-            override fun areItemsTheSame(oldItem: SeasonHighlight, newItem: SeasonHighlight) =
+        private val DIFF = object : DiffUtil.ItemCallback<SeasonRow>() {
+            override fun areItemsTheSame(oldItem: SeasonRow, newItem: SeasonRow) =
                 oldItem.id == newItem.id
 
-            override fun areContentsTheSame(oldItem: SeasonHighlight, newItem: SeasonHighlight) =
-                oldItem == newItem
+            override fun areContentsTheSame(oldItem: SeasonRow, newItem: SeasonRow) =
+                oldItem.title == newItem.title && oldItem.period == newItem.period &&
+                    oldItem.tip == newItem.tip && oldItem.badge == newItem.badge
         }
     }
 }

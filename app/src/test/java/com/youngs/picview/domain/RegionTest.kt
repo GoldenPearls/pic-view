@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.Duration
 import java.time.LocalDate
@@ -23,6 +24,9 @@ import java.time.LocalTime
 
 /** 지역이 바뀌어도 날씨·해·점수가 그 지역의 값인지 확인합니다. */
 class RegionTest {
+
+    @Before
+    fun loadPacks() = TestPacks.install()
 
     private val jeongeup = Region.JEONGEUP.center!!
     private fun region(sido: String, name: String) = Region("1", "2", sido, name)
@@ -160,6 +164,6 @@ class RegionTest {
     fun `정읍의 절정 시기를 다른 지역에 쓰지 않는다`() {
         assertTrue(SeasonHighlights.forRegion(Region.JEONGEUP).isNotEmpty())
         assertTrue(SeasonHighlights.forRegion(region("강원특별자치도", "강릉시")).isEmpty())
-        assertNotNull(SeasonHighlights.upcoming(from = SeasonHighlights.ALL).firstOrNull())
+        assertNotNull(SeasonHighlights.upcoming(from = TestPacks.jeongeup.highlights).firstOrNull())
     }
 }

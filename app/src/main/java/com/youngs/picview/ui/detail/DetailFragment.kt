@@ -40,6 +40,7 @@ import com.youngs.picview.domain.light.BestDay
 import com.youngs.picview.domain.light.nextBestTime
 import com.youngs.picview.domain.light.windowOf
 import com.youngs.picview.domain.mission.Missions
+import com.youngs.picview.domain.region.placeRegion
 import com.youngs.picview.domain.score.ScoreFactor
 import com.youngs.picview.domain.spot.Facing
 import com.youngs.picview.domain.spot.ShotTokens
@@ -62,6 +63,7 @@ import com.youngs.picview.util.applyTopSystemBarInsetAsMargin
 import com.youngs.picview.util.matchStatusBarHeight
 import com.youngs.picview.ui.adapter.ImagePagerAdapter
 import com.youngs.picview.ui.guide.GuideActivity
+import com.youngs.picview.ui.guide.GuideActivity.Companion.putSpotPlace
 import com.youngs.picview.ui.photo.PhotoDeleter
 import com.youngs.picview.ui.photo.PhotoViewerActivity
 import android.app.Activity
@@ -341,6 +343,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
             // 넘기지 않으면 모든 촬영이 0점으로 남아 그 미션은 영영 못 채웁니다.
             putExtra(GuideActivity.EXTRA_SCORE, mainViewModel.scoreOf(spot.contentId)?.total ?: spot.score)
             putExtra(GuideActivity.EXTRA_IMAGE_URL, spot.imageUrl)
+            putSpotPlace(spot)
         }
         startActivity(intent)
     }
@@ -403,6 +406,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
                         uris = photos.map { it.uri },
                         takenAt = photos.map { it.takenAt },
                         place = spot.title,
+                        region = spot.placeRegion(),
                         start = index
                     )
                 )
@@ -519,7 +523,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
      * 상세에서 달라지면 어느 쪽도 믿지 않게 됩니다.
      */
     private fun renderShootingFacts(spot: SpotItem) {
-        val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+        val facts = SpotFactsTable.of(spot)
         val sun = mainViewModel.sunTimes
         val sky = mainViewModel.skyState.value
 
@@ -722,7 +726,9 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         viewLifecycleOwner.lifecycleScope.launch {
             DiaryRepository(requireContext()).observeDays().collect { days ->
                 val visits = days.flatMap { it.visits }
-                val here = Missions.forPlace(spot.title, visits, phase)
+                val here = Missions.forPlace(
+                    spot.title, spot.placeRegion().key, visits, phase
+                )
 
                 binding.layoutPlaceMissions.isVisible = here.isNotEmpty()
                 adapter.submitList(here)

@@ -67,14 +67,11 @@ class CoursePreviewAdapter(
     /**
      * 시·도 접두어를 뗀 주소.
      *
-     * TourAPI 는 "전북특별자치도 정읍시 시기4길 13"처럼 줍니다. 정읍만
+     * TourAPI 는 "전북특별자치도 정읍시 시기4길 13"처럼 줍니다. 한 지역만
      * 다루는 화면에서 앞의 여덟 글자는 매 카드마다 같은 말을 반복하며
      * 정작 필요한 길 이름을 밀어냅니다.
      */
-    private fun shortAddress(addr: String): String = addr
-        .removePrefix("전북특별자치도 ")
-        .removePrefix("전라북도 ")
-        .trim()
+    private fun shortAddress(addr: String): String = addr.replace(SIDO_PREFIX, "").trim()
 
     /** 시안 표기(1st·2nd…)를 따릅니다. 4번째부터는 4th, 5th 로 이어집니다. */
     private fun ordinalOf(position: Int): String = when (position) {
@@ -85,6 +82,10 @@ class CoursePreviewAdapter(
     }
 
     companion object {
+        /** "전북특별자치도 ", "서울특별시 ", "제주 " */
+        private val SIDO_PREFIX =
+            Regex("^(\\S+(도|특별시|광역시|특별자치시)|서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\\s+")
+
         private val HOUR_MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
         private val DIFF = object : DiffUtil.ItemCallback<CourseStop>() {

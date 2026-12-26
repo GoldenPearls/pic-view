@@ -46,7 +46,7 @@ object CoursePlanner {
                 Candidate(
                     spot = spot,
                     coords = coords,
-                    facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+                    facts = SpotFactsTable.of(spot)
                 )
             }
             .filter { matchesSubjects(it, request.subjects) }

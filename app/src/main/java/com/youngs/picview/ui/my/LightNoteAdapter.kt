@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ItemLightNoteBinding
 import com.youngs.picview.domain.mission.MissionProgress
+import com.youngs.picview.domain.region.show
 
 /**
  * 빛 수집 노트.
@@ -40,7 +41,7 @@ class LightNoteAdapter(
                 if (done) R.drawable.bg_note_slot_earned else R.drawable.bg_note_slot_locked
             )
 
-            ivNoteArt.setImageResource(item.mission.stampRes)
+            ivNoteArt.show(item.mission.stamp)
             ivNoteArt.alpha = if (done) 1f else 0.3f
 
             tvNoteBadge.text = item.mission.badge

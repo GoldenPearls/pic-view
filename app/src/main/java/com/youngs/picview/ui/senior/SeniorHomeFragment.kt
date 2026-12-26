@@ -68,7 +68,7 @@ class SeniorHomeFragment : Fragment(R.layout.fragment_senior_home), MainActivity
         if (spot != null) {
             binding.tvSeniorSpotTitle.text = spot.title
             binding.tvSeniorSpotDesc.text =
-                SpotFactsTable.of(spot.title, spot.contentTypeId).note
+                SpotFactsTable.of(spot).note
             binding.tvSeniorSpotAddr.text = spot.addr1
             binding.tvSeniorSpotAddr.isVisible = spot.addr1.isNotBlank()
         }

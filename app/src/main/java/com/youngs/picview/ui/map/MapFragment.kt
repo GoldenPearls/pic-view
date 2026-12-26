@@ -37,7 +37,6 @@ import com.youngs.picview.domain.spot.ShotTokens
 import com.youngs.picview.domain.spot.SpotFacts
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.domain.spot.SpotStory
-import com.youngs.picview.domain.spot.SpotTheme
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.guide.GuideOverlayView
 import com.youngs.picview.ui.guide.SiseonGuideActivity
@@ -249,7 +248,7 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
      */
     private fun showStoriesWithSpots() {
         val present = allSpots.flatMapTo(mutableSetOf()) {
-            SpotStory.of(it.title, SpotTheme.of(it.contentTypeId))
+            SpotStory.of(it)
         }
         storyByChip.forEach { (chipId, story) ->
             binding.chipsStory.findViewById<View>(chipId).isVisible = story in present
@@ -383,12 +382,11 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
         val entries = allSpots.mapNotNull { spot ->
             val position = spot.toLatLngOrNull() ?: return@mapNotNull null
-            val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
-            val theme = SpotTheme.of(spot.contentTypeId)
-            val purpose = ShotPurpose.of(spot.title, facts, theme)
+            val facts = SpotFactsTable.of(spot)
+            val purpose = ShotPurpose.of(spot, facts)
 
             val story = selectedStory
-            if (story != null && story !in SpotStory.of(spot.title, theme)) return@mapNotNull null
+            if (story != null && story !in SpotStory.of(spot)) return@mapNotNull null
             if (selectedPurpose != null && purpose != selectedPurpose) return@mapNotNull null
 
             Entry(spot, position, facts, purpose)
@@ -488,7 +486,8 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
                     guideId = SiseonGuide.guideIdFor(facts),
                     // 미션에서 찍은 사진이 이 장소의 방문 기록("다녀왔어요")이 되도록.
                     contentId = spot.contentId,
-                    phaseName = viewModel.sunTimes.phaseNow().name
+                    phaseName = viewModel.sunTimes.phaseNow().name,
+                    spot = spot
                 )
             )
         }

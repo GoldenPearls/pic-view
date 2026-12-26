@@ -6,6 +6,7 @@ import com.youngs.picview.domain.mission.Missions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -19,6 +20,9 @@ import java.time.ZoneId
  */
 class MissionTest {
 
+    @Before
+    fun loadPacks() = TestPacks.install()
+
     private var seq = 0L
 
     /** 시각을 지정해 기록을 만듭니다. 기본은 정오 — 아침/저녁 어느 쪽도 아닌 시각. */
@@ -28,7 +32,8 @@ class MissionTest {
         score: Int = 70,
         contentId: String = title,
         withPhoto: Boolean = true,
-        at: LocalDateTime = LocalDateTime.of(2026, 8, 18, 12, 0)
+        at: LocalDateTime = LocalDateTime.of(2026, 8, 18, 12, 0),
+        region: String = JEONGEUP
     ) = VisitLogEntity(
         id = ++seq,
         contentId = contentId,
@@ -38,11 +43,13 @@ class MissionTest {
         imageUrl = "",
         phaseName = phase.name,
         installId = "test",
-        photoUri = if (withPhoto) "content://media/$seq" else null
+        photoUri = if (withPhoto) "content://media/$seq" else null,
+        regionKey = region,
+        regionName = ""
     )
 
     private fun progressOf(id: String, visits: List<VisitLogEntity>) =
-        Missions.progress(visits).first { it.mission.id == id }
+        Missions.progress(visits, JEONGEUP).first { it.mission.id == id }
 
     // ───────────────────── 공통 규칙 ─────────────────────
 
@@ -53,14 +60,14 @@ class MissionTest {
             visit("무성서원", withPhoto = false),
             visit("내장산국립공원", withPhoto = false)
         )
-        val all = Missions.progress(visits)
+        val all = Missions.progress(visits, JEONGEUP)
         assertTrue("체크인만으로 장면이 채워지면 안 된다", all.all { it.current == 0 })
     }
 
     @Test
     fun `방문 기록이 없으면 전부 미완료다`() {
-        val all = Missions.progress(emptyList())
-        assertEquals(Missions.ALL.size, all.size)
+        val all = Missions.progress(emptyList(), JEONGEUP)
+        assertEquals(Missions.forRegion(JEONGEUP).size, all.size)
         assertTrue(all.none { it.isComplete })
         assertTrue(all.all { it.current == 0 })
     }
@@ -79,7 +86,7 @@ class MissionTest {
     fun `완료한 미션은 목록 뒤로 진행 중인 미션은 앞으로 온다`() {
         // blue_hour(목표 1)는 완료, postcard 는 1/3 진행 중이 됩니다.
         val visits = listOf(visit("A", LightPhase.BLUE_DUSK))
-        val all = Missions.progress(visits)
+        val all = Missions.progress(visits, JEONGEUP)
         assertTrue("이미 한 일보다 반쯤 채운 것이 위", all.first().current > 0 && !all.first().isComplete)
         assertTrue("완료 미션은 맨 뒤", all.last().isComplete)
     }
@@ -204,16 +211,78 @@ class MissionTest {
 
     @Test
     fun `장소가 지정된 미션은 그 장소에서만 보인다`() {
-        val heritage = Missions.ALL.first { it.id == "heritage" }
-        assertTrue(heritage.availableAt("무성서원"))
-        assertFalse(heritage.availableAt("옥정호"))
+        val heritage = Missions.forRegion(JEONGEUP).first { it.id == "heritage" }
+        assertTrue(heritage.isPlace("무성서원", JEONGEUP))
+        assertFalse(heritage.isPlace("옥정호", JEONGEUP))
+        assertFalse("다른 지역의 같은 이름", heritage.isPlace("무성서원", JEJU))
 
-        val anywhere = Missions.ALL.first { it.id == "postcard" }
-        assertTrue("장소 제한이 없는 미션은 어디서나", anywhere.availableAt("아무 곳"))
+        val anywhere = Missions.COMMON.first { it.id == "postcard" }
+        assertTrue("장소 제한이 없는 미션은 어디서나", anywhere.isPlace("아무 곳", JEJU))
     }
 
     @Test
-    fun `전체 장면 수는 미션 목표의 합이다`() {
-        assertEquals(Missions.ALL.sumOf { it.target }, Missions.totalScenes)
+    fun `정읍 미션은 팩으로 옮긴 뒤에도 여덟 개 열아홉 장면 그대로다`() {
+        val missions = Missions.forRegion(JEONGEUP)
+        assertEquals(
+            listOf(
+                "light_hunter", "water_mirror", "morning_evening", "blue_hour",
+                "naejangsan_season", "postcard", "heritage", "light_route"
+            ),
+            missions.map { it.id }
+        )
+        assertEquals(19, missions.sumOf { it.target })
+    }
+
+    // ───────────────────── 다른 지역 ─────────────────────
+
+    @Test
+    fun `팩이 없는 지역에는 정읍 이름이 나오지 않는다`() {
+        val missions = Missions.forRegion(JEJU)
+        assertEquals(8, missions.size)
+        missions.forEach { m ->
+            val text = "${m.title} ${m.requirement} ${m.nextHint} ${m.tags}"
+            listOf("정읍", "내장산", "무성서원", "피향정").forEach {
+                assertFalse("${m.id}: $text", text.contains(it))
+            }
+        }
+    }
+
+    @Test
+    fun `다른 지역에서 찍은 같은 이름은 정읍 미션에 세이지 않는다`() {
+        val visits = listOf(
+            visit("무성서원", contentId = "1", region = JEJU),
+            visit("피향정", contentId = "2", region = JEJU)
+        )
+        assertEquals(0, progressOf("heritage", visits).current)
+    }
+
+    @Test
+    fun `지역을 바꿔도 모은 장면은 남는다`() {
+        val visits = listOf(visit("무성서원", contentId = "1"), visit("피향정", contentId = "2"))
+        val inJeju = Missions.progress(visits, JEJU)
+        assertTrue(inJeju.first { it.mission.id == "heritage" }.isComplete)
+        assertEquals("없는 진행을 만들지 않는다", 0, inJeju.count { it.mission.id == "naejangsan_season" })
+    }
+
+    @Test
+    fun `정읍만 다녔으면 공통 미션이 겹쳐 나오지 않는다`() {
+        val visits = listOf(visit("내장산국립공원", contentId = "1"), visit("무성서원", contentId = "2"))
+        assertEquals(8, Missions.progress(visits, JEONGEUP).size)
+    }
+
+    @Test
+    fun `오래된 장면은 서로 다른 옛 장소 두 곳을 센다`() {
+        val visits = listOf(
+            visit("제주향교", contentId = "1", region = JEJU),
+            visit("제주목 관아", contentId = "2", region = JEJU),
+            visit("제주도청사", contentId = "3", region = JEJU)
+        )
+        val p = Missions.progress(visits, JEJU).first { it.mission.id == "old_scene" }
+        assertTrue(p.isComplete)
+    }
+
+    private companion object {
+        const val JEONGEUP = "52-180"
+        const val JEJU = "50-110"
     }
 }

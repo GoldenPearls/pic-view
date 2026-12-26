@@ -197,7 +197,7 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
             R.string.course_dropped_title, picked, picked - dropped.size
         )
         view.tvDroppedNames.text = dropped.joinToString("\n") { spot ->
-            val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+            val facts = SpotFactsTable.of(spot)
             "${spot.title} · ${facts.bestPhase.label}에 좋은 곳"
         }
     }

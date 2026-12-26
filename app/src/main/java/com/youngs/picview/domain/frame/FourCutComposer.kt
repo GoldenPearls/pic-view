@@ -41,6 +41,7 @@ object FourCutComposer {
     fun compose(
         photos: List<Bitmap?>,
         theme: FrameTheme,
+        brand: String,
         titleTypeface: Typeface? = null,
         bodyTypeface: Typeface? = null,
         artwork: FrameArtwork? = null,
@@ -65,7 +66,7 @@ object FourCutComposer {
             textSize = 42f
             typeface = titleTypeface ?: Typeface.DEFAULT_BOLD
         }
-        canvas.drawText("정읍시선", 72f, 100f, brandPaint)
+        canvas.drawText(brand, 72f, 100f, brandPaint)
         FrameDecor.drawCloud(canvas, WIDTH - 160f, 78f, 110f, theme.accentColor)
         FrameDecor.drawMotif(canvas, theme.motif, WIDTH - 300f, 84f, 40f, rotation = -14f, alpha = 190)
 

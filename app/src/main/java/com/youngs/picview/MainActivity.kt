@@ -735,7 +735,9 @@ class MainActivity : BaseActivity() {
                         imageUrl = item.firstimage.orEmpty(),
                         mapx = item.mapx.orEmpty(),
                         mapy = item.mapy.orEmpty(),
-                        classCode = item.classCode.orEmpty()
+                        classCode = item.classCode.orEmpty(),
+                        regionKey = region.key,
+                        regionName = region.shortName
                     )
 
                     val context = SpotScoreContext(

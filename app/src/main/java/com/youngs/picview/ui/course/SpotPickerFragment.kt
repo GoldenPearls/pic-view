@@ -192,7 +192,7 @@ private class PickAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val row = getItem(position)
         val context = holder.itemView.context
-        val facts = SpotFactsTable.of(row.spot.title, row.spot.contentTypeId)
+        val facts = SpotFactsTable.of(row.spot)
 
         with(holder.binding) {
             tvPickTitle.text = row.spot.title

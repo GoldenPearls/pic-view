@@ -9,6 +9,7 @@ import com.youngs.picview.util.TravelMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalTime
 
@@ -19,6 +20,9 @@ import java.time.LocalTime
  * "일몰엔 서향, 한낮엔 실내" 같은 규칙이 실제로 지켜지는지 여기서 못 박아 둡니다.
  */
 class CoursePlannerTest {
+
+    @Before
+    fun loadPacks() = TestPacks.install()
 
     // 정읍 실제 좌표 (mapx=경도, mapy=위도)
     private fun spot(
@@ -36,7 +40,8 @@ class CoursePlannerTest {
         tip = "",
         imageUrl = "",
         mapx = lng.toString(),
-        mapy = lat.toString()
+        mapy = lat.toString(),
+        regionKey = "52-180"
     ).apply { this.score = score }
 
     private val naejangsan = spot("1", "내장산국립공원", "12", 35.4897, 126.8897, 95)

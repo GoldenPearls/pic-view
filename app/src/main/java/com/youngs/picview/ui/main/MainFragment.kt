@@ -23,6 +23,7 @@ import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.adapter.SpotAdapter
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.guide.GuideActivity
+import com.youngs.picview.ui.guide.GuideActivity.Companion.putSpotPlace
 import com.youngs.picview.ui.map.MapFragment
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.ui.model.byRecommendation
@@ -241,7 +242,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
     /** 이 장소의 빛이 맞는 다음 때까지 남은 분. 지금이 그때면 0 이라 맨 앞에 옵니다. */
     private fun minutesUntilBestLight(spot: SpotItem): Long =
         viewModel.sunTimes
-            .nextBestTime(SpotFactsTable.of(spot.title, spot.contentTypeId).bestPhase)
+            .nextBestTime(SpotFactsTable.of(spot).bestPhase)
             ?.minutesAway ?: Long.MAX_VALUE
 
     /** 목록 / 빈 상태 / 로드 실패 세 가지를 한 곳에서 정리합니다. */
@@ -350,6 +351,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
             putExtra(GuideActivity.EXTRA_CONTENT_ID, spot.contentId)
             putExtra(GuideActivity.EXTRA_SCORE, viewModel.scoreOf(spot.contentId)?.total ?: spot.score)
             putExtra(GuideActivity.EXTRA_IMAGE_URL, spot.imageUrl)
+            putSpotPlace(spot)
         }
         startActivity(intent)
     }

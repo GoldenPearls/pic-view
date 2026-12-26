@@ -14,6 +14,8 @@ import com.youngs.picview.domain.course.CourseStop
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.region.PlaceRegion
+import com.youngs.picview.domain.region.placeRegion
 import com.youngs.picview.domain.spot.Facing
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.model.SpotItem
@@ -49,6 +51,9 @@ class CourseRepository(context: Context) {
         summary: String,
         planDate: java.time.LocalDate = java.time.LocalDate.now()
     ): Long {
+        // 다른 지역에서 찜한 곳이 섞일 수 있어 가장 많은 쪽을 코스의 지역으로 봅니다.
+        val region = course.stops.map { it.spot.placeRegion() }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: PlaceRegion.UNKNOWN
         val entity = SavedCourseEntity(
             createdAt = System.currentTimeMillis(),
             title = defaultTitle(course),
@@ -58,7 +63,9 @@ class CourseRepository(context: Context) {
             travelMode = course.travelMode.name,
             sunriseMinute = course.sun.sunrise?.toMinuteOfDay() ?: -1,
             sunsetMinute = course.sun.sunset?.toMinuteOfDay() ?: -1,
-            planDateEpochDay = planDate.toEpochDay()
+            planDateEpochDay = planDate.toEpochDay(),
+            regionKey = region.key,
+            regionName = region.name
         )
 
         val stops = course.stops.mapIndexed { index, stop -> stop.toEntity(index) }
@@ -157,6 +164,7 @@ class CourseRepository(context: Context) {
         val now = System.currentTimeMillis()
         val recent = visitDao.countRecent(spot.contentId, now - DEDUP_WINDOW_MS)
         if (recent > 0) return false
+        val region = spot.placeRegion()
 
         visitDao.insert(
             VisitLogEntity(
@@ -167,7 +175,10 @@ class CourseRepository(context: Context) {
                 imageUrl = spot.imageUrl,
                 phaseName = phase.name,
                 installId = AppPrefs.installId(appContext),
-                photoUri = photoUri
+                photoUri = photoUri,
+                regionKey = region.key,
+                regionName = region.name,
+                classCode = spot.classCode
             )
         )
         return true
@@ -183,14 +194,7 @@ class CourseRepository(context: Context) {
      * @return 새 기록을 만들었으면 true, 기존 기록에 사진만 붙였으면 false
      */
     suspend fun logCapture(spot: SpotItem, phase: LightPhase, photoUri: String): Boolean =
-        recordPhoto(
-            contentId = spot.contentId,
-            title = spot.title,
-            phase = phase,
-            photoUri = photoUri,
-            score = spot.score,
-            imageUrl = spot.imageUrl
-        )
+        recordPhoto(spot, phase, photoUri)
 
     /** 한 장소의 방문 기록, 최근 것부터. 촬영 직후 바로 갱신되도록 Flow 입니다. */
     fun observeVisits(contentId: String): Flow<List<VisitLogEntity>> =
@@ -267,23 +271,6 @@ class CourseRepository(context: Context) {
     }.getOrDefault(true)
 
     /**
-     * 시선 가이드 미션에서 찍은 컷을 기록에 붙입니다.
-     *
-     * [logCapture] 와 달리 [SpotItem] 을 요구하지 않습니다. 미션 화면은
-     * 장소 이름과 식별자만 들고 있고, 좌표나 점수는 모릅니다. 사진을
-     * 남기자고 없는 값을 지어낼 이유가 없습니다.
-     */
-    suspend fun attachPhoto(
-        contentId: String,
-        title: String,
-        phase: LightPhase,
-        photoUri: String
-    ) {
-        // 장소 점수는 촬영 화면이 모릅니다. 0 은 "안 잼"이라는 뜻입니다.
-        recordPhoto(contentId, title, phase, photoUri, score = 0, imageUrl = "")
-    }
-
-    /**
      * 사진 한 장을 기록으로 남기는 실제 작업.
      *
      * 예전에는 방문 기록의 photoUri 한 칸이 전부라, 한 자리에서 세 장을 찍으면
@@ -294,13 +281,12 @@ class CourseRepository(context: Context) {
      * @return 새 방문 기록을 만들었으면 true
      */
     private suspend fun recordPhoto(
-        contentId: String,
-        title: String,
+        spot: SpotItem,
         phase: LightPhase,
-        photoUri: String,
-        score: Int,
-        imageUrl: String
+        photoUri: String
     ): Boolean {
+        val contentId = spot.contentId
+        val region = spot.placeRegion()
         val now = System.currentTimeMillis()
         val since = now - DEDUP_WINDOW_MS
 
@@ -308,13 +294,16 @@ class CourseRepository(context: Context) {
         val visitId = existing ?: visitDao.insert(
             VisitLogEntity(
                 contentId = contentId,
-                title = title,
+                title = spot.title,
                 visitedAt = now,
-                score = score,
-                imageUrl = imageUrl,
+                score = spot.score,
+                imageUrl = spot.imageUrl,
                 phaseName = phase.name,
                 installId = AppPrefs.installId(appContext),
-                photoUri = photoUri
+                photoUri = photoUri,
+                regionKey = region.key,
+                regionName = region.name,
+                classCode = spot.classCode
             )
         )
         // 이미 있던 기록에 대표 사진이 비어 있으면 이 장으로 채웁니다.
@@ -353,7 +342,8 @@ private fun CourseStop.toEntity(order: Int) = SavedStopEntity(
     facingName = facts.facing.name,
     guideName = facts.guide.name,
     reason = reason,
-    isHighlight = isHighlight
+    isHighlight = isHighlight,
+    classCode = spot.classCode
 )
 
 /** 저장된 정거장을 다시 도메인 모델로. 상세 화면 이동 등에 씁니다. */
@@ -365,7 +355,8 @@ fun SavedStopEntity.toSpotItem() = SpotItem(
     tip = "",
     imageUrl = imageUrl,
     mapx = mapx,
-    mapy = mapy
+    mapy = mapy,
+    classCode = classCode
 ).apply { this.score = this@toSpotItem.score }
 
 fun SavedStopEntity.phase(): LightPhase =
@@ -378,7 +369,7 @@ fun SavedStopEntity.arriveTime(): LocalTime =
     LocalTime.of(arriveMinute / 60, arriveMinute % 60)
 
 /** 저장된 정거장에도 촬영 특성이 필요할 때(구도 이름 등). */
-fun SavedStopEntity.facts() = SpotFactsTable.of(title, contentTypeId)
+fun SavedStopEntity.facts() = SpotFactsTable.of(toSpotItem())
 
 private fun Int.toLocalTimeOrNull(): LocalTime? =
     if (this < 0) null else LocalTime.of(this / 60, this % 60)

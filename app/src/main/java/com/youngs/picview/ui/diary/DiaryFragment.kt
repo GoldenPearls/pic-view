@@ -12,6 +12,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.youngs.picview.domain.guide.SiseonGuide
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.region.PlaceRegion
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.util.SpotBookmark
@@ -101,10 +102,10 @@ class DiaryFragment : Fragment(R.layout.fragment_diary), MainActivity.TabRoot {
         val candidates = spots.filterNot { it.title in visited }.ifEmpty { spots }
 
         val spot = candidates.firstOrNull {
-            SiseonGuide.guideIdFor(SpotFactsTable.of(it.title, it.contentTypeId)) == "reflection"
+            SiseonGuide.guideIdFor(SpotFactsTable.of(it)) == "reflection"
         } ?: candidates.maxByOrNull { it.score } ?: return null
 
-        val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+        val facts = SpotFactsTable.of(spot)
         val guideId = SiseonGuide.guideIdFor(facts)
         val guide = SiseonGuide.byId(guideId)
 
@@ -159,13 +160,19 @@ class DiaryFragment : Fragment(R.layout.fragment_diary), MainActivity.TabRoot {
         binding.rootDiary.applyTopSystemBarInset()
     }
 
+    /** "#정읍시선 #출사". 하루에 여러 지역을 다녔으면 지역마다 하나씩 붙습니다. */
+    private fun shareTag(day: DiaryDay): String =
+        day.visits.map { it.regionName }.filter { it.isNotBlank() }.distinct()
+            .joinToString("") { "#${it.filter(Char::isLetterOrDigit)}시선 " } +
+            getString(R.string.diary_share_tag)
+
     /** 일기를 텍스트로 공유합니다(카카오·인스타 등 설치된 앱). */
     private fun share(day: DiaryDay) {
         val diary = day.diary ?: return
         val text = buildString {
             append(diary.title).append("\n\n")
             append(diary.body).append("\n\n")
-            append(getString(R.string.diary_share_tag))
+            append(shareTag(day))
         }
 
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -240,7 +247,9 @@ class DiaryFragment : Fragment(R.layout.fragment_diary), MainActivity.TabRoot {
                 context = requireContext(),
                 photoUri = uri,
                 place = visit?.title.orEmpty(),
-                takenAt = visit?.visitedAt ?: System.currentTimeMillis()
+                takenAt = visit?.visitedAt ?: System.currentTimeMillis(),
+                region = visit?.let { PlaceRegion(it.regionKey, it.regionName) }
+                    ?: PlaceRegion.UNKNOWN
             )
         )
     }

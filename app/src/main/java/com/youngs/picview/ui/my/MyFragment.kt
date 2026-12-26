@@ -25,10 +25,17 @@ import com.youngs.picview.domain.my.PhotoTaste
 import com.youngs.picview.domain.my.TasteAxis
 import com.youngs.picview.domain.season.SeasonHighlight
 import com.youngs.picview.domain.season.SeasonHighlights
+import com.youngs.picview.domain.season.Season
+import com.youngs.picview.domain.season.SeasonPicks
+import com.youngs.picview.domain.region.ContentImage
+import com.youngs.picview.domain.region.PlaceRegion
+import com.youngs.picview.domain.region.RegionPacks
+import com.youngs.picview.domain.region.show
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.course.CourseInputFragment
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.guide.GuideActivity
+import com.youngs.picview.ui.guide.GuideActivity.Companion.putSpotPlace
 import com.youngs.picview.ui.frame.FramedPhotosActivity
 import com.youngs.picview.ui.frame.PhotoFrameActivity
 import com.youngs.picview.ui.main.MainViewModel
@@ -91,7 +98,12 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
         renderToday()
         CurrentRegion.live.observe(viewLifecycleOwner) {
             renderNextTrip()
+            renderRhythm(viewModel.visits.value.orEmpty())
             renderLightNote(viewModel.visits.value.orEmpty())
+        }
+        mainViewModel.spotData.observe(viewLifecycleOwner) {
+            renderToday()
+            renderNextTrip()
         }
 
         viewModel.courses.observe(viewLifecycleOwner) {
@@ -187,7 +199,8 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
             // 사진을 누르면 포토 프레임으로 — 미션 "나만의 정읍 엽서"의 길입니다.
             startActivity(
                 PhotoFrameActivity.intent(
-                    requireContext(), Uri.parse(uri), visit.title, visit.visitedAt
+                    requireContext(), Uri.parse(uri), visit.title, visit.visitedAt,
+                    PlaceRegion(visit.regionKey, visit.regionName)
                 )
             )
         }
@@ -208,8 +221,7 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
      * 지금 나가야 할 이유 한 장.
      *
      * 장소는 점수 1위 촬영지(홈이 쓰는 그 순서)를, 문장은 그 장소의 촬영
-     * 지식을 씁니다. 아직 목록을 못 받았으면 우화정으로 채웁니다 — 빈 카드를
-     * 두느니 정읍에서 가장 자주 권하게 되는 자리를 보여 주는 편이 낫습니다.
+     * 지식을 씁니다. 아직 목록을 못 받았으면 지역 팩의 대표 장면을 보여 줍니다.
      */
     private fun renderToday() {
         val binding = _binding ?: return
@@ -228,22 +240,23 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
 
         val spot = mainViewModel.spotData.value?.firstOrNull()
         if (spot == null) {
-            binding.tvTodayPlace.setText(
-                if (CurrentRegion.value.isJeongeup) R.string.my_today_place_fallback
-                else R.string.my_today_place_loading
-            )
+            val cover = RegionPacks.of(CurrentRegion.value)?.cover
+            binding.tvTodayPlace.text =
+                cover?.title ?: getString(R.string.my_today_place_loading)
             binding.tvTodayLine.setText(R.string.my_today_fallback)
-            binding.ivTodayPhoto.setImageResource(todayFallbackPhoto)
+            binding.ivTodayPhoto.show(
+                cover?.photo ?: ContentImage(R.drawable.bg_image_placeholder)
+            )
             return
         }
 
         binding.tvTodayPlace.text = spot.title
-        binding.tvTodayLine.text = SpotFactsTable.of(spot.title, spot.contentTypeId).note
+        binding.tvTodayLine.text = SpotFactsTable.of(spot).note
 
         Glide.with(binding.ivTodayPhoto)
             .load(spot.imageUrl.takeIf { it.isNotBlank() })
-            .placeholder(todayFallbackPhoto)
-            .error(todayFallbackPhoto)
+            .placeholder(R.drawable.bg_image_placeholder)
+            .error(R.drawable.bg_image_placeholder)
             .centerCrop()
             .into(binding.ivTodayPhoto)
     }
@@ -284,6 +297,7 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
                 putExtra(GuideActivity.EXTRA_CONTENT_ID, spot.contentId)
                 putExtra(GuideActivity.EXTRA_SCORE, mainViewModel.scoreOf(spot.contentId)?.total ?: spot.score)
                 putExtra(GuideActivity.EXTRA_IMAGE_URL, spot.imageUrl)
+                putSpotPlace(spot)
             }
         )
     }
@@ -296,7 +310,8 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
             .count { !it.photoUri.isNullOrBlank() && it.visitedAt >= monthStart }
             .toString()
 
-        binding.tvStatMission.text = Missions.progress(visits).count { it.isComplete }.toString()
+        binding.tvStatMission.text = Missions.progress(visits, CurrentRegion.value.key)
+            .count { it.isComplete }.toString()
 
         renderFavoritesSummary(visits)
     }
@@ -389,24 +404,24 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
         view.tvAxisPercent.text = getString(R.string.my_taste_percent, axis.percent)
     }
 
-    // ─────────────────────── 다음에 가볼 정읍 ───────────────────────
-
-    /** 우화정은 정읍의 정자입니다. 다른 지역 장소 옆에 두면 그곳 사진으로 읽힙니다. */
-    private val todayFallbackPhoto: Int
-        get() = if (CurrentRegion.value.isJeongeup) R.drawable.spot_uhwajeong
-        else R.drawable.bg_image_placeholder
+    // ─────────────────────── 다음에 가볼 곳 ───────────────────────
 
     private fun renderNextTrip() {
+        binding.tvNextHeader.text =
+            getString(R.string.my_next_title, CurrentRegion.value.shortName)
+
         val next: SeasonHighlight? = SeasonHighlights
             .upcoming(limit = 1, from = SeasonHighlights.forRegion(CurrentRegion.value))
             .firstOrNull()
-        // 절정 시기를 정리하지 않은 지역이면 카드를 두지 않습니다.
-        binding.cardNext.isVisible = next != null
-        if (next == null) return
+        if (next == null) {
+            renderSeasonPick()
+            return
+        }
+        binding.cardNext.isVisible = true
 
         binding.tvNextTitle.text = next.title
         binding.tvNextTip.text = next.tip
-        binding.ivNextPhoto.setImageResource(next.photoRes)
+        binding.ivNextPhoto.show(next.photoOrSeason)
 
         val days = next.daysUntilPeak()
         binding.tvNextDday.text = if (next.isPeakNow()) {
@@ -416,10 +431,30 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
         }
     }
 
+    /** 절정 시기를 정리하지 않은 지역. 날짜 없이 이번 계절에 어울리는 곳만 권합니다. */
+    private fun renderSeasonPick() {
+        val season = Season.now()
+        // 1위는 위의 "오늘의 시선"이 이미 보여 줍니다.
+        val spots = mainViewModel.spotData.value.orEmpty().drop(1)
+        val pick = SeasonPicks.of(season, spots, limit = 1).firstOrNull()
+        binding.cardNext.isVisible = pick != null
+        if (pick == null) return
+
+        binding.tvNextTitle.text = pick.spot.title
+        binding.tvNextTip.text = pick.tip
+        binding.tvNextDday.text = getString(R.string.my_next_season, season.label, pick.subject)
+        Glide.with(binding.ivNextPhoto)
+            .load(pick.spot.imageUrl.takeIf { it.isNotBlank() })
+            .placeholder(R.drawable.bg_image_placeholder)
+            .error(R.drawable.bg_image_placeholder)
+            .centerCrop()
+            .into(binding.ivNextPhoto)
+    }
+
     // ─────────────────────── 빛 수집 노트 ───────────────────────
 
     private fun renderLightNote(visits: List<VisitLogEntity>) {
-        val progress = Missions.progress(visits, CurrentRegion.value)
+        val progress = Missions.progress(visits, CurrentRegion.value.key)
         noteAdapter.submitList(progress)
         binding.tvLightNoteCount.text = getString(
             R.string.my_light_note_count,

@@ -1,0 +1,386 @@
+{
+  "key": "52-180",
+  "name": "정읍",
+  "addresses": [
+    "정읍시"
+  ],
+  "cover": {
+    "title": "내장산 우화정",
+    "photo": "photos/uhwajeong.jpg"
+  },
+  "touristInfo": {
+    "name": "정읍시 관광안내소",
+    "phone": "063-539-5638"
+  },
+  "spots": [
+    {
+      "match": "내장산",
+      "facing": "WEST",
+      "bestPhase": "SUNSET",
+      "guide": "THIRDS",
+      "stayMinutes": 120,
+      "note": "단풍터널은 역광이 살아나는 늦은 오후가 절정이에요"
+    },
+    {
+      "match": "구절초",
+      "facing": "WEST",
+      "bestPhase": "SUNSET",
+      "guide": "THIRDS",
+      "stayMinutes": 90,
+      "note": "꽃밭을 역광으로 담으면 꽃잎이 투명하게 빛나요"
+    },
+    {
+      "match": "무성서원",
+      "facing": "SOUTH",
+      "bestPhase": "MORNING",
+      "guide": "SYMMETRY",
+      "stayMinutes": 50,
+      "note": "한옥 대칭은 그림자가 짧은 오전이 가장 깔끔해요"
+    },
+    {
+      "match": "쌍화차",
+      "facing": "INDOOR",
+      "bestPhase": "MIDDAY",
+      "guide": "CENTER",
+      "stayMinutes": 60,
+      "note": "빛이 강한 한낮엔 실내가 오히려 유리해요",
+      "indoor": true
+    },
+    {
+      "match": "정읍사",
+      "facing": "EAST",
+      "bestPhase": "BLUE_DUSK",
+      "guide": "SYMMETRY",
+      "stayMinutes": 60,
+      "note": "해가 진 직후 조명과 하늘이 함께 담기는 20분이 좋아요"
+    },
+    {
+      "match": "피향정",
+      "facing": "EAST",
+      "bestPhase": "SUNRISE",
+      "guide": "SYMMETRY",
+      "stayMinutes": 40,
+      "note": "연못 반영은 바람이 없는 이른 아침에 가장 선명해요"
+    },
+    {
+      "match": "옥정호",
+      "facing": "EAST",
+      "bestPhase": "SUNRISE",
+      "guide": "THIRDS",
+      "stayMinutes": 70,
+      "note": "물안개는 일출 직후 30분 안에 걷힙니다"
+    },
+    {
+      "match": "동학농민혁명",
+      "facing": "ANY",
+      "bestPhase": "MORNING",
+      "guide": "SYMMETRY",
+      "stayMinutes": 50,
+      "note": "넓은 광장은 그림자가 긴 오전이 입체적이에요"
+    }
+  ],
+  "stories": {
+    "MOON": [
+      "정읍사"
+    ],
+    "LOVE": [
+      "정읍사",
+      "망부"
+    ],
+    "REVOLUTION": [
+      "황토현",
+      "전봉준",
+      "만석보"
+    ],
+    "SLOW": [
+      "쌍화",
+      "내장사"
+    ],
+    "SEASON": [
+      "내장산",
+      "구절초",
+      "옥정호"
+    ]
+  },
+  "reflectPlaces": [
+    "피향정",
+    "옥정호",
+    "정읍사"
+  ],
+  "waterPlaces": [
+    "옥정호",
+    "지방정원",
+    "피향정"
+  ],
+  "highlights": [
+    {
+      "id": "cherry",
+      "match": "정읍천",
+      "title": "정읍천 벚꽃",
+      "subject": "벚꽃길",
+      "from": "04-01",
+      "to": "04-12",
+      "emoji": "🌸",
+      "tip": "만개 후 사흘이 지나면 꽃비가 내립니다. 흐린 날이 꽃색이 더 곱게 나와요."
+    },
+    {
+      "id": "spring_green",
+      "match": "내장산",
+      "title": "내장산 신록",
+      "subject": "연둣빛 계곡",
+      "from": "04-25",
+      "to": "05-20",
+      "emoji": "🌱",
+      "tip": "비 온 다음 날 아침이 가장 선명합니다. 계곡물과 함께 담아보세요.",
+      "photo": "photos/spring_green.jpg"
+    },
+    {
+      "id": "lotus",
+      "match": "피향정",
+      "title": "피향정 연꽃",
+      "subject": "연못과 정자",
+      "from": "07-10",
+      "to": "08-10",
+      "emoji": "🪷",
+      "tip": "연꽃은 아침에 피고 한낮에 오므립니다. 해뜨고 두 시간 안에 가세요.",
+      "photo": "photos/lotus.jpg"
+    },
+    {
+      "id": "valley",
+      "match": "내장산",
+      "title": "내장산 여름 계곡",
+      "subject": "숲과 물",
+      "from": "07-15",
+      "to": "08-25",
+      "emoji": "💧",
+      "tip": "숲속은 빛이 부족합니다. 흐린 날 장노출로 물을 부드럽게 담아보세요.",
+      "photo": "photos/valley.jpg"
+    },
+    {
+      "id": "gujeolcho",
+      "match": "구절초",
+      "title": "구절초 지방정원 개화",
+      "subject": "구절초 군락",
+      "from": "09-20",
+      "to": "10-10",
+      "emoji": "🌼",
+      "tip": "역광으로 담으면 흰 꽃잎이 투명하게 빛납니다. 일몰 한 시간 전이 최적.",
+      "photo": "photos/gujeolcho.jpg"
+    },
+    {
+      "id": "maple",
+      "match": "내장산",
+      "title": "내장산 단풍",
+      "subject": "단풍터널",
+      "from": "10-28",
+      "to": "11-15",
+      "emoji": "🍁",
+      "tip": "대한민국 단풍 1번지. 단풍터널은 역광이 살아나는 늦은 오후가 절정입니다.",
+      "photo": "photos/maple.jpg"
+    },
+    {
+      "id": "snow",
+      "match": "내장산",
+      "title": "내장산 설경",
+      "subject": "눈 덮인 능선",
+      "from": "12-20",
+      "to": "02-10",
+      "emoji": "❄️",
+      "tip": "눈 온 다음 날 아침에만 볼 수 있습니다. 노출을 +1 정도 올려야 눈이 하얗게 나와요."
+    },
+    {
+      "id": "ssanghwa",
+      "match": "쌍화차",
+      "title": "쌍화차 거리",
+      "subject": "겨울 골목",
+      "from": "12-01",
+      "to": "02-28",
+      "emoji": "☕",
+      "tip": "김이 오르는 찻잔은 창가 역광에서 가장 잘 보입니다.",
+      "photo": "photos/ssanghwa.jpg"
+    }
+  ],
+  "missions": [
+    {
+      "id": "naejangsan_season",
+      "replaces": "season_diary",
+      "title": "내장산 계절 관찰일지",
+      "requirement": "이번 계절의 내장산에서 나뭇잎·능선·길을 3장 남기기",
+      "nextHint": "같은 계절 안에 세 장을 모아야 변화가 보입니다",
+      "badge": "계절 수집가",
+      "tags": [
+        "내장산",
+        "계절",
+        "관찰"
+      ],
+      "target": 3,
+      "rule": "SEASON_AT_PLACE",
+      "places": [
+        "내장산"
+      ]
+    },
+    {
+      "id": "heritage",
+      "replaces": "old_scene",
+      "title": "정읍의 오래된 장면",
+      "requirement": "무성서원·피향정·정읍사 문화공원 중 두 곳의 건축 디테일 담기",
+      "nextHint": "처마 끝과 기와의 결을 가까이 담아보세요",
+      "badge": "유산 아카이버",
+      "tags": [
+        "무성서원",
+        "피향정",
+        "건축"
+      ],
+      "target": 2,
+      "rule": "DISTINCT_PLACES",
+      "places": [
+        "무성서원",
+        "피향정",
+        "정읍사문화공원",
+        "정읍사 문화공원"
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "id": "MAPLE",
+      "label": "내장산 단풍",
+      "paper": "#F6EBDC",
+      "title": "#2A211C",
+      "caption": "#9B8878",
+      "accent": "#C0561F",
+      "motif": "🍁",
+      "tagline": "내장산 단풍 명소",
+      "fourCutTitle": "JEONGEUP · AUTUMN LIGHT",
+      "fourCutTagline": "내장산의 빛을 네 장면으로",
+      "swatches": ["#B23A1B", "#D9805E", "#E8AC93"],
+      "single": {
+        "image": "frames/naejang_1.webp",
+        "windows": [
+          [266, 290, 751, 1225]
+        ]
+      },
+      "fourCut": {
+        "image": "frames/naejang_4.webp",
+        "windows": [
+          [221, 304, 471, 735],
+          [557, 304, 806, 735],
+          [221, 827, 471, 1227],
+          [557, 827, 806, 1227]
+        ]
+      }
+    },
+    {
+      "id": "SEOWON",
+      "label": "무성서원",
+      "paper": "#F2EFE6",
+      "title": "#2A241C",
+      "caption": "#8B8073",
+      "accent": "#6B7A4A",
+      "motif": "🌿",
+      "tagline": "선비의 마을",
+      "fourCutTitle": "JEONGEUP · SLOW WALK",
+      "fourCutTagline": "느린 장면을 오래 바라보기",
+      "swatches": ["#56663A", "#9CAE7C", "#D6DEC7"],
+      "fourCut": {
+        "image": "frames/seowon_4.webp",
+        "windows": [
+          [321, 221, 703, 440],
+          [321, 507, 703, 727],
+          [321, 795, 703, 1015],
+          [321, 1083, 703, 1303]
+        ]
+      }
+    },
+    {
+      "id": "GUJEOLCHO",
+      "label": "구절초",
+      "paper": "#F6F1EE",
+      "title": "#2A1C28",
+      "caption": "#8E7C8A",
+      "accent": "#8A6AA0",
+      "motif": "🌼",
+      "tagline": "가을 들꽃의 길",
+      "fourCutTitle": "JEONGEUP · WILDFLOWER DAYS",
+      "fourCutTagline": "구절초 들길을 네 장면으로",
+      "swatches": ["#6E4E86", "#A88CC0", "#E0D2EA"],
+      "single": {
+        "image": "frames/gujeolcho_1.webp",
+        "windows": [
+          [205, 323, 819, 1131]
+        ]
+      },
+      "fourCut": {
+        "image": "frames/gujeolcho_4.webp",
+        "windows": [
+          [187, 343, 462, 712],
+          [561, 343, 836, 712],
+          [187, 803, 462, 1172],
+          [561, 803, 836, 1172]
+        ]
+      }
+    },
+    {
+      "id": "SSANGHWA",
+      "label": "쌍화차 거리",
+      "paper": "#F4EADA",
+      "title": "#2A211C",
+      "caption": "#938271",
+      "accent": "#8B4A2B",
+      "motif": "🍵",
+      "tagline": "따뜻한 차 한 잔",
+      "fourCutTitle": "JEONGEUP · TEA TIME",
+      "fourCutTagline": "따뜻한 한 잔, 네 장면",
+      "swatches": ["#5C3A26", "#8B6A4F", "#C9B39C"],
+      "single": {
+        "image": "frames/ssanghwa_1.webp",
+        "windows": [
+          [229, 288, 795, 1200]
+        ]
+      },
+      "fourCut": {
+        "image": "frames/ssanghwa_4.webp",
+        "windows": [
+          [202, 312, 473, 715],
+          [551, 312, 821, 715],
+          [202, 793, 473, 1190],
+          [551, 793, 821, 1190]
+        ]
+      }
+    }
+  ],
+  "palettes": [
+    {
+      "id": "MAPLE",
+      "label": "내장산 단풍",
+      "note": "붉게 물든 가을",
+      "shadow": "#33150E",
+      "mid": "#C4441F",
+      "highlight": "#F6CD92"
+    },
+    {
+      "id": "GUJEOLCHO",
+      "label": "구절초 화이트",
+      "note": "맑고 서늘한 들꽃",
+      "shadow": "#2E2536",
+      "mid": "#A98BB5",
+      "highlight": "#FBF6F2"
+    },
+    {
+      "id": "SSANGHWA",
+      "label": "쌍화차 브라운",
+      "note": "따뜻한 찻집의 톤",
+      "shadow": "#241708",
+      "mid": "#8B5A2B",
+      "highlight": "#EBD3AC"
+    },
+    {
+      "id": "SEOWON",
+      "label": "무성서원 그린",
+      "note": "이끼와 기와의 초록",
+      "shadow": "#16241C",
+      "mid": "#3F7A55",
+      "highlight": "#DDE8C6"
+    }
+  ]
+}

@@ -4,7 +4,10 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import com.youngs.picview.R
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.region.RegionPack
+import com.youngs.picview.domain.region.regionPack
 import com.youngs.picview.ui.guide.GuideOverlayView
+import com.youngs.picview.ui.model.SpotItem
 
 /**
  * 촬영 목적 — 탐색 지도의 마커·범례·필터가 공유하는 축.
@@ -27,7 +30,6 @@ enum class ShotPurpose(
     companion object {
         /** 물가·반영을 말하는 낱말. note 나 이름에 있으면 반사가 최우선입니다. */
         private val REFLECT_WORDS = listOf("반영", "수면", "물안개", "연못", "호수", "저수지")
-        private val REFLECT_TITLES = listOf("피향정", "옥정호", "정읍사")
 
         /**
          * 촬영 특성 → 목적.
@@ -36,8 +38,12 @@ enum class ShotPurpose(
          * 대칭 구도·문화시설은 건축선으로, 서향 일몰 스팟은 역광 실루엣으로,
          * 가까이 찍는 곳(맛집·체험)은 인물로 몹니다. 남는 자연은 여백입니다.
          */
-        fun of(title: String, facts: SpotFacts, theme: SpotTheme): ShotPurpose = when {
-            REFLECT_TITLES.any { title.contains(it) } ||
+        fun of(spot: SpotItem, facts: SpotFacts = SpotFactsTable.of(spot)): ShotPurpose =
+            of(facts, SpotTheme.of(spot.contentTypeId),
+                spot.regionPack()?.reflectPlaces.orEmpty().any { spot.title.contains(it) })
+
+        private fun of(facts: SpotFacts, theme: SpotTheme, reflects: Boolean) = when {
+            reflects ||
                 REFLECT_WORDS.any { facts.note.contains(it) } -> REFLECT
 
             facts.guide == GuideOverlayView.GuideType.SYMMETRY ||
@@ -65,10 +71,11 @@ enum class ShotPurpose(
 }
 
 /**
- * 정읍의 스토리 축 — 달·사랑·혁명·느림·계절.
+ * 지도의 스토리 축 — 달·사랑·혁명·느림·계절.
  *
- * 정읍사(달·사랑), 동학농민혁명(혁명), 고택·서원·쌍화차(느림),
- * 내장산·구절초(계절)처럼 정읍이 실제로 가진 이야기 다섯 갈래입니다.
+ * 정읍사(달·사랑), 동학농민혁명(혁명)처럼 정읍의 이야기에서 나온 다섯
+ * 갈래입니다. 어느 지역에서나 통하는 낱말만 여기 두고, 지역의 고유한
+ * 이름은 지역 팩([RegionPack.stories])에 둡니다.
  * 한 장소가 여러 이야기에 걸칠 수 있어 집합으로 돌려줍니다.
  */
 enum class SpotStory(
@@ -90,15 +97,16 @@ enum class SpotStory(
 
     companion object {
         private val KEYWORDS: List<Pair<SpotStory, List<String>>> = listOf(
-            MOON to listOf("정읍사", "달빛"),
-            LOVE to listOf("정읍사", "망부"),
-            REVOLUTION to listOf("동학", "황토현", "전봉준", "만석보", "혁명"),
-            SLOW to listOf("고택", "서원", "향교", "쌍화", "사찰", "내장사"),
-            SEASON to listOf("내장산", "구절초", "벚꽃", "단풍", "옥정호")
+            MOON to listOf("달빛"),
+            REVOLUTION to listOf("동학", "혁명"),
+            SLOW to listOf("고택", "서원", "향교", "사찰"),
+            SEASON to listOf("벚꽃", "단풍")
         )
 
-        fun of(title: String, theme: SpotTheme): Set<SpotStory> {
-            val matched = KEYWORDS
+        fun of(spot: SpotItem): Set<SpotStory> {
+            val title = spot.title
+            val local = spot.regionPack()?.stories?.toList().orEmpty()
+            val matched = (KEYWORDS + local)
                 .filter { (_, words) -> words.any { title.contains(it) } }
                 .map { it.first }
                 .toSet()
@@ -106,7 +114,7 @@ enum class SpotStory(
 
             // 이름에 단서가 없으면 분류로 어림잡습니다.
             // 자연은 계절의 이야기, 나머지는 느리게 걷는 이야기입니다.
-            return when (theme) {
+            return when (SpotTheme.of(spot.contentTypeId)) {
                 SpotTheme.NATURE -> setOf(SEASON)
                 else -> setOf(SLOW)
             }

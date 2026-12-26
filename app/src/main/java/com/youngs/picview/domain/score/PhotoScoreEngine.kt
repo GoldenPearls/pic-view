@@ -81,7 +81,7 @@ object PhotoScoreEngine {
      * 지금 구간과 [SpotFactsTable] 의 최적 구간을 견줍니다.
      */
     private fun lightFactor(c: SpotScoreContext): ScoreFactor {
-        val facts = SpotFactsTable.of(c.spot.title, c.spot.contentTypeId)
+        val facts = SpotFactsTable.of(c.spot)
         val indoor = facts.facing == Facing.INDOOR
         val matches = c.phase == facts.bestPhase
 
@@ -114,7 +114,7 @@ object PhotoScoreEngine {
      * 대표 촬영지 말고는 분류로 어림한 방위라 배점을 낮게 둡니다.
      */
     private fun facingFactor(c: SpotScoreContext): ScoreFactor {
-        val facing = SpotFactsTable.of(c.spot.title, c.spot.contentTypeId).facing
+        val facing = SpotFactsTable.of(c.spot).facing
 
         val (score, reason) = when {
             facing == Facing.INDOOR ->

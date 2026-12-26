@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ItemStampBinding
 import com.youngs.picview.domain.mission.MissionProgress
+import com.youngs.picview.domain.region.show
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -39,7 +40,7 @@ class StampAdapter : ListAdapter<MissionProgress, StampAdapter.Holder>(DIFF) {
         val done = item.isComplete
 
         with(holder.binding) {
-            ivStampArt.setImageResource(item.mission.stampRes)
+            ivStampArt.show(item.mission.stamp)
             // 아직 못 받은 스탬프는 흐리게 둡니다. 아예 안 보이게 하면
             // 무엇을 모을 수 있는지 알 수 없어서 모으고 싶어지지 않습니다.
             // 무엇인지는 알아볼 만큼, 받은 것과는 확실히 갈릴 만큼.

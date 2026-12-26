@@ -28,7 +28,7 @@ class HomeSpotAdapter(
 
     override fun onBindViewHolder(holder: SpotViewHolder, position: Int) {
         val item = getItem(position)
-        val facts = SpotFactsTable.of(item.title, item.contentTypeId)
+        val facts = SpotFactsTable.of(item)
 
         with(holder.binding) {
             tvHomeSpotTitle.text = item.title

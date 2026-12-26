@@ -23,8 +23,6 @@ data class Region(
     /** 지역을 가르는 값. [center] 는 나중에 채워지므로 비교에 쓰지 않습니다. */
     val key: String get() = "$regnCode-$signguCode"
 
-    val isJeongeup: Boolean get() = key == JEONGEUP.key
-
     val fullName: String get() = if (name == sidoName) name else "$sidoName $name"
 
     /**
@@ -69,7 +67,7 @@ data class Region(
             "경상북" to "경북", "경상남" to "경남"
         )
 
-        /** 지역을 고르기 전의 기본값이자, 직접 정리한 촬영 지식이 있는 첫 지역. */
+        /** 지역을 고르기 전의 기본값이자 첫 지역 팩이 있는 곳. */
         val JEONGEUP = Region(
             regnCode = "52",
             signguCode = "180",
