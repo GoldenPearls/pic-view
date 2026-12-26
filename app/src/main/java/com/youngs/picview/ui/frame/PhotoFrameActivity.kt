@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
@@ -173,11 +174,15 @@ class PhotoFrameActivity : AppCompatActivity() {
         }
     }
 
+    private val imageOnly =
+        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+
     /** 네컷 모드에서 사진 네 장 고르기. 네 장 넘게 고르면 앞의 넷만 씁니다. */
     private val pickMultiple = registerForActivityResult(
-        ActivityResultContracts.GetMultipleContents()
+        ActivityResultContracts.PickMultipleVisualMedia(4)
     ) { uris ->
-        if (uris.isNullOrEmpty()) return@registerForActivityResult
+        if (uris.isEmpty()) return@registerForActivityResult
+        uris.take(4).forEach(::keepAccess)
         lifecycleScope.launch {
             val loaded = uris.take(4).mapNotNull { decode(it) }
             if (loaded.isEmpty()) return@launch
@@ -192,17 +197,30 @@ class PhotoFrameActivity : AppCompatActivity() {
 
     /** 네컷의 빈 칸 하나를 눌러 그 칸에 넣을 사진 고르기. */
     private val pickForSlot = registerForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         val slot = pendingSlot
         pendingSlot = -1
         if (uri == null || slot !in fourPhotos.indices) return@registerForActivityResult
+        keepAccess(uri)
         lifecycleScope.launch {
             val bitmap = decode(uri) ?: return@launch
             fourPhotos[slot] = bitmap
             fourUris[slot] = uri.toString()
             fourCrops[slot] = null
             renderPreview()
+        }
+    }
+
+    /**
+     * 앱을 다시 켠 뒤에도 이 사진을 읽을 수 있게 해 둡니다.
+     *
+     * 고른 사진의 읽기 권한은 원래 앱이 꺼지면 사라집니다. 그러면 저장해 둔
+     * 네컷을 다시 열 때 칸이 모두 비어 버립니다.
+     */
+    private fun keepAccess(uri: Uri) {
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
@@ -239,7 +257,7 @@ class PhotoFrameActivity : AppCompatActivity() {
         }
         binding.btnFramePick.setOnClickListener {
             if (mode == Mode.SINGLE) pickSingle.launch("image/*")
-            else pickMultiple.launch("image/*")
+            else pickMultiple.launch(imageOnly)
         }
         placeName = intent.getStringExtra(EXTRA_PLACE)
         binding.btnFramePlace.setOnClickListener { showPlaceDialog() }
@@ -303,7 +321,7 @@ class PhotoFrameActivity : AppCompatActivity() {
         val slot = slotAt(lastTapX, lastTapY) ?: return
         if (fourPhotos[slot] == null) {
             pendingSlot = slot
-            pickForSlot.launch("image/*")
+            pickForSlot.launch(imageOnly)
         } else {
             adjustFourCut(slot)
         }
@@ -537,6 +555,8 @@ class PhotoFrameActivity : AppCompatActivity() {
         val draft = runCatching { Gson().fromJson(json, FrameDraft::class.java) }.getOrNull() ?: return
 
         FrameThemes.find(draft.theme)?.let(adapter::select)
+        // 다른 지역의 테마는 목록 맨 뒤에 붙어 화면 밖에 있을 수 있습니다.
+        binding.rvFrames.scrollToPosition(adapter.selectedPosition)
         placeName = draft.place ?: placeName
         singleCrop = draft.singleCrop?.takeIf { it.size == 4 }?.toRect()
 
@@ -550,6 +570,13 @@ class PhotoFrameActivity : AppCompatActivity() {
             fourPhotos[index] = bitmap
             fourUris[index] = if (bitmap != null) slotUri else null
             fourCrops[index] = draft.slotCrops.getOrNull(index)?.takeIf { it.size == 4 }?.toRect()
+        }
+        // 2.7 까지는 고른 사진의 권한을 남기지 않아 네 칸 모두 못 읽을 수 있습니다.
+        // 그때는 지금 연 사진이라도 첫 칸에 둡니다.
+        if (fourPhotos.all { it == null }) {
+            fourPhotos[0] = sourceBitmap
+            fourUris[0] = uri.toString()
+            fourCrops[0] = null
         }
 
         val wantFourCut = draft.mode == Mode.FOUR_CUT.name

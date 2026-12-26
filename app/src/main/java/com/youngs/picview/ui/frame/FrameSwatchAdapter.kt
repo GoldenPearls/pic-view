@@ -22,6 +22,8 @@ class FrameSwatchAdapter(
     private val themes = themes.toMutableList()
     private var selected = 0
 
+    val selectedPosition: Int get() = selected
+
     val selectedTheme: FrameTheme get() = themes[selected]
 
     class Holder(val binding: ItemFrameSwatchBinding) : RecyclerView.ViewHolder(binding.root)
