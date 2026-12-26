@@ -226,7 +226,7 @@ class MainFragment : Fragment(R.layout.fragment_main) {
     // ───────────────────── 정렬 ─────────────────────
 
     private fun sorted(list: List<SpotItem>): List<SpotItem> = when (sortMode) {
-        SortMode.RECO -> list.byRecommendation()
+        SortMode.RECO -> list.byRecommendation(UserLocation.rankingOrigin())
         SortMode.DIST -> {
             // 내 위치에서 가까운 순. 위치를 모르면 지역 중심 기준(UserLocation.origin).
             val from = UserLocation.origin()

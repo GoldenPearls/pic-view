@@ -121,7 +121,6 @@ class SiseonGuideActivity : AppCompatActivity() {
 
     private fun renderSelected() {
         val item = SiseonGuide.items[selectedIndex]
-        binding.tvGuideEnglish.text = item.english
         binding.tvGuideKorean.text = item.title
         binding.tvGuideDesc.text = item.description
         binding.tvGuideTips.text = item.tips.joinToString("\n") { "• $it" }
@@ -153,8 +152,7 @@ class SiseonGuideActivity : AppCompatActivity() {
 
         // ① 참고 사진 + 라벨
         binding.ivWeatherPhoto.setImageResource(context.photoRes)
-        binding.tvWeatherLabelEn.text = context.photoLabelEn
-        binding.tvWeatherLabelKo.text = context.photoLabelKo
+        binding.tvWeatherLabelKo.text = context.photoLabel
         binding.layoutWeatherLabel.background?.mutate()?.setTint(tone)
 
         // ② 이 날씨의 컨셉과 볼 것

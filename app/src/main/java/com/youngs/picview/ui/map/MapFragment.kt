@@ -47,11 +47,13 @@ import com.youngs.picview.util.TravelMode
 import com.youngs.picview.util.applyTopSystemBarInset
 import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.distanceKmTo
+import com.youngs.picview.util.canEstimateDrive
 import com.youngs.picview.util.estimateTravelMinutes
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 /**
  * 촬영지 탐색 지도 — 시안 구조.
@@ -467,7 +469,7 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
             .into(binding.ivSheetPhoto)
 
         binding.tvStatLight.text = "${phaseEmoji(phase)} ${phase.shortLabel}"
-        binding.tvStatTravel.text = "🚘 " + getString(R.string.map_minutes, travelMinutesTo(spot))
+        binding.tvStatTravel.text = travelStat(spot)
         binding.tvStatStay.text =
             "🕐 " + getString(R.string.map_stay_minutes, facts.stayMinutes)
         binding.tvStatLevel.text = "🚶 " + levelLabel(facts.stayMinutes)
@@ -509,18 +511,23 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
     }
 
     /**
-     * 이동 시간(분). 내 위치 기준이고, 모르면 지역 중심 기준입니다.
+     * 이동 시간. 내 위치 기준이고, 모르면 지역 중심 기준입니다.
      * 탐색 카드·코스 장소 고르기와 같은 출발점([UserLocation.origin])과
      * 같은 근사식([estimateTravelMinutes])을 써서 화면마다 숫자가 다르지 않습니다.
+     * 좌표를 모르면 "-", 차로 어림할 수 없게 멀면 직선거리를 보여 줍니다.
      */
-    private fun travelMinutesTo(spot: SpotItem): Int {
+    private fun travelStat(spot: SpotItem): String {
         val target = com.youngs.picview.util.LatLng.parseOrNull(spot.mapy, spot.mapx)
-            ?: return TravelMode.CAR.minMinutes
+            ?: return "-"
 
         // 지도의 위치 소스가 먼저 잡은 좌표가 있으면 공용 저장소에도 나눠 줍니다.
         locationSource.lastLocation?.let { UserLocation.update(it.latitude, it.longitude) }
-        val from = UserLocation.origin() ?: return TravelMode.CAR.minMinutes
-        return estimateTravelMinutes(from.distanceKmTo(target), TravelMode.CAR)
+        val from = UserLocation.origin() ?: return "-"
+        val km = from.distanceKmTo(target)
+        if (!canEstimateDrive(km)) return getString(R.string.map_far_km, km.roundToInt())
+        return "🚘 " + UserLocation.formatTravelMinutes(
+            requireContext(), estimateTravelMinutes(km, TravelMode.CAR)
+        )
     }
 
     /** 체류 시간이 길수록 발품이 드는 곳입니다. 걸음 난이도로 옮겨 말합니다. */

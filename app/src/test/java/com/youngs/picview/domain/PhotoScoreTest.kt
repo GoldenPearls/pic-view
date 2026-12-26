@@ -7,6 +7,9 @@ import com.youngs.picview.domain.score.PhotoSubject
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.ui.model.SpotScoreContext
 import com.youngs.picview.ui.model.byRecommendation
+import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.canEstimateDrive
+import com.youngs.picview.util.distanceKmTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,5 +78,37 @@ class PhotoScoreTest {
         val plain = spot("가", "12", "NA010100")
         val photo = spot("나", "12", "NA010100", image = "http://x")
         assertEquals(listOf("나", "가"), listOf(plain, photo).byRecommendation().map { it.title })
+    }
+
+    @Test
+    fun `점수가 같으면 사진 있는 곳, 가까운 곳 순이다`() {
+        fun at(id: String, lat: String, image: String = "x", score: Int = 70) =
+            SpotItem(id, "12", id, "", "", image, score, mapx = "126.85", mapy = lat)
+        val list = listOf(
+            at("좌표없음", ""), at("멀다", "35.90"), at("사진없음", "35.57", image = ""),
+            at("가깝다", "35.58"), at("점수높음", "36.50", score = 80)
+        )
+        assertEquals(
+            listOf("점수높음", "가깝다", "멀다", "좌표없음", "사진없음"),
+            list.byRecommendation(LatLng(35.57, 126.85)).map { it.title }
+        )
+    }
+
+    @Test
+    fun `먼 곳은 차로 몇 시간이라고 말하지 않는다`() {
+        val jeongeup = LatLng(35.5697, 126.8560)
+        assertTrue(canEstimateDrive(jeongeup.distanceKmTo(LatLng(35.4164, 127.3905)))) // 남원
+        assertTrue(!canEstimateDrive(jeongeup.distanceKmTo(LatLng(33.4996, 126.5312)))) // 제주
+        assertTrue(!canEstimateDrive(jeongeup.distanceKmTo(LatLng(37.4845, 130.9057)))) // 울릉
+    }
+
+    @Test
+    fun `한겨울에는 점수가 같은 벚꽃길이 뒤로 간다`() {
+        val list = listOf(
+            spot("전농로 벚꽃거리", "12", "VE04", "x").copy(contentId = "a"),
+            spot("골목", "12", "VE04", "x").copy(contentId = "b")
+        )
+        assertEquals("골목", list.byRecommendation(month = 12).first().title)
+        assertEquals("전농로 벚꽃거리", list.byRecommendation(month = 4).first().title)
     }
 }

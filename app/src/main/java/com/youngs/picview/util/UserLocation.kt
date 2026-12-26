@@ -10,6 +10,7 @@ import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.youngs.picview.R
+import kotlin.math.roundToInt
 
 /**
  * 앱 전체가 함께 쓰는 "내 위치".
@@ -37,6 +38,18 @@ object UserLocation {
      * 둘 다 모르면 null 이고, 그때는 거리를 말하지 않습니다.
      */
     fun origin(): LatLng? = current() ?: CurrentRegion.value.center
+
+    /**
+     * 점수가 같은 곳의 순서를 정할 기준점. 멀리 있으면 고른 지역의 중심입니다.
+     *
+     * 정읍에서 제주를 보는 사람에게 "가까운 곳"은 육지에 가장 가까운 추자도가
+     * 됩니다. 어차피 그 지역에 가서 움직이므로 중심에서 잽니다.
+     */
+    fun rankingOrigin(): LatLng? {
+        val center = CurrentRegion.value.center
+        val here = current() ?: return center
+        return if (center == null || canEstimateDrive(here.distanceKmTo(center))) here else center
+    }
 
     /** 지금 거리 기준이 내 위치인지(true) 시내인지(false). */
     fun isFromMe(): Boolean = current() != null
@@ -85,12 +98,19 @@ object UserLocation {
     private const val NEAR_MINUTES = 90
 
     /**
-     * "내 위치에서 차로 8분" / "중심에서 차로 1시간 20분".
+     * "내 위치에서 차로 8분" / "중심에서 차로 1시간 20분". 멀면 "내 위치에서 직선 288km".
      * 카드·장소 고르기·지도 시트가 모두 이 한 문장을 씁니다.
      */
-    fun travelLine(context: Context, to: LatLng, mode: TravelMode = TravelMode.CAR): String {
+    fun travelLine(context: Context, to: LatLng): String {
         val from = origin() ?: return ""
-        val minutes = estimateTravelMinutes(from.distanceKmTo(to), mode)
+        val km = from.distanceKmTo(to)
+        if (!canEstimateDrive(km)) {
+            return context.getString(
+                if (isFromMe()) R.string.spot_far_from_me else R.string.spot_far_from_city,
+                km.roundToInt()
+            )
+        }
+        val minutes = estimateTravelMinutes(km, TravelMode.CAR)
         val duration = formatTravelMinutes(context, minutes)
         return context.getString(
             if (isFromMe()) R.string.spot_travel_from_me else R.string.spot_travel_from_city,

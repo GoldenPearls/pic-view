@@ -179,7 +179,7 @@ class MainActivity : BaseActivity() {
         }
         viewModel.scoreContexts = updated
         viewModel.scoreBreakdowns = breakdowns
-        viewModel.spotData.value = spots.byRecommendation()
+        viewModel.spotData.value = spots.byRecommendation(UserLocation.rankingOrigin())
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -760,7 +760,7 @@ class MainActivity : BaseActivity() {
                     breakdowns[contentId] = evaluated
                     contexts[contentId] = context
                     spot
-                }.byRecommendation()
+                }.byRecommendation(UserLocation.rankingOrigin())
 
                 viewModel.scoreBreakdowns = breakdowns
                 viewModel.scoreContexts = contexts
