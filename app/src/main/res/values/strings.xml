@@ -146,7 +146,7 @@
     <string name="subject_architecture">#건축·문화재</string>
     <string name="subject_food">#맛집</string>
     <string name="subject_night">#야경</string>
-    <string name="course_make">출사 코스 만들기</string>
+    <string name="course_make">코스 자세히 보기</string>
     <string name="course_need_spots">촬영지를 아직 불러오지 못했어요. 잠시 후 다시 시도해 주세요</string>
     <string name="course_no_result">조건에 맞는 촬영지를 찾지 못했어요. 시간이나 피사체를 넓혀보세요</string>
 
@@ -156,22 +156,40 @@
     <string name="course_hero_until_sunrise">일출까지 %1$s</string>
     <string name="course_hero_golden_now">지금이 골든아워</string>
     <string name="course_hero_sun_down">오늘의 해가 졌어요</string>
-    <string name="course_hero_golden">오늘 골든아워 %1$s ~ %2$s ⓘ</string>
+    <string name="course_hero_golden">오늘 골든아워 %1$s ~ %2$s</string>
     <string name="course_hero_golden_tomorrow">내일 골든아워는 일출 %1$s부터예요</string>
     <string name="course_hero_golden_unknown">골든아워 정보를 불러오지 못했어요</string>
-    <string name="course_pick_title">당신의 오늘을 선택해 주세요</string>
+    <string name="course_pick_title">언제, 어떻게 갈까요?</string>
+    <string name="course_preview_title">추천 코스</string>
+    <string name="course_preview_picked">담은 %1$d곳 중 %2$d곳</string>
+    <string name="course_subject_picked">직접 고른 곳</string>
+    <string name="course_preview_loading">촬영지를 불러오는 중이에요</string>
+    <string name="course_start_now">지금 (%1$s)</string>
+    <string name="course_start_past">이미 지난 시각이라 지금 출발로 맞췄어요</string>
+    <string name="course_golden_range">골든아워 %1$s~%2$s</string>
+    <string name="course_golden_extend">%1$s 일몰(%2$s) 빛까지 담아요</string>
+    <string name="course_golden_extend_action">늘리기</string>
+    <string name="course_golden_tomorrow">오늘 골든아워는 끝났어요. 내일 일출은 %1$s</string>
+    <string name="course_golden_tomorrow_action">내일로</string>
+    <string name="course_upcoming_plan">다가오는 출사 · %1$s</string>
+    <string name="course_stop_travel">%1$s · 이동 %2$d분</string>
+    <string name="course_save_done">저장했어요</string>
+    <string name="course_stop_stay">%1$s~%2$s · %3$d분 머물기</string>
+    <string name="course_stop_swap">다른 곳으로</string>
+    <string name="course_stop_remove">빼기</string>
+    <string name="course_swap_none">이 시간에 갈 만한 다른 곳이 없어요</string>
     <string name="course_today_plan">오늘의 출사 계획</string>
     <string name="course_today_open">이어보기 →</string>
-    <string name="course_saved_section">내가 저장한 코스</string>
+    <string name="course_saved_section">저장한 코스</string>
     <string name="course_pick_hint">선택하신 조건으로 최적의 출사 코스를 추천해드려요</string>
     <string name="course_cond_date">날짜</string>
     <string name="course_cond_party">동행</string>
     <string name="course_cond_start">출발 시각</string>
     <!-- 결과 화면의 날짜 알약. 누르면 날짜·시각을 고쳐 다시 짜니다. -->
     <string name="course_date_with_start">%1$s · %2$s 출발</string>
-    <string name="course_cond_duration">체류 시간</string>
+    <string name="course_cond_duration">둘러볼 시간</string>
     <string name="course_cond_travel">이동 방법</string>
-    <string name="course_cond_subject">촬영 목적</string>
+    <string name="course_cond_subject">찍고 싶은 것</string>
     <string name="course_cond_date_format">M.d (E)</string>
     <string name="course_duration_med">3~4시간</string>
     <string name="course_subject_all">전체</string>
@@ -179,14 +197,14 @@
     <string name="course_today_title">오늘의 출사 코스</string>
     <string name="course_reco_badge">추천 1</string>
     <string name="course_reco_badge_format">추천 %1$d</string>
-    <string name="course_other">다른 코스 보기 ›</string>
+    <string name="course_other">다른 코스</string>
     <string name="course_arrive_label">도착 권장 시각</string>
     <!-- 앞에 자동차 아이콘이 붙으므로 이모지를 뺐습니다. -->
     <string name="course_travel_time_label">이동 시간</string>
     <string name="course_travel_minutes">%1$d분</string>
     <string name="course_travel_start">여기서 출발</string>
     <string name="course_action_label">추천 촬영 행동</string>
-    <string name="course_preview_empty">조건에 맞는 출사 코스를 찾고 있어요.\n촬영지를 불러온 뒤 다시 보여드릴게요</string>
+    <string name="course_preview_empty">이 조건에 맞는 촬영지가 없어요.\n시간이나 찍고 싶은 것을 넓혀 보세요</string>
     <string name="course_timeline_title">오늘의 빛 타임라인 ⓘ</string>
     <string name="course_tl_sunrise">일출</string>
     <string name="course_tl_golden">골든아워</string>
@@ -195,7 +213,7 @@
     <string name="course_stop_ordinal">%1$d번째</string>
 
     <!-- 출사 코스 : 결과 -->
-    <string name="course_result_title">오늘의 출사 코스</string>
+    <string name="course_result_title">출사 코스</string>
     <string name="course_timeline">코스 타임라인</string>
     <!-- 타임라인 날짜 줄. 이틀 이상일 때만 몇째 날인지를 붙입니다. -->
     <string name="course_day_nth">%1$d일차 · %2$s</string>
@@ -218,11 +236,11 @@
     <string name="picker_empty_picked">아직 담은 곳이 없어요</string>
     <!-- 담았는데 시간 안에 못 들어간 곳 안내 -->
     <string name="course_dropped_title">담은 %1$d곳 중 %2$d곳이 들어갔어요</string>
-    <string name="course_dropped_hint">출발 시각을 당기거나 체류 시간을 늘리면 들어갈 수 있어요.</string>
-    <string name="course_save">저장</string>
+    <string name="course_dropped_hint">출발을 당기거나 둘러볼 시간을 늘리면 들어갈 수 있어요.</string>
+    <string name="course_save">내 코스에 저장</string>
     <string name="course_saved">내 코스에 저장했어요</string>
-    <string name="course_travel_format">↳ 이동 %1$d분 · %2$.1fkm</string>
-    <string name="course_guide_format">📷 추천 구도 · %1$s</string>
+    <string name="course_travel_format">이동 %1$d분 · %2$.1fkm</string>
+    <string name="course_guide_format">추천 구도 · %1$s</string>
     <!-- 결과 요약 카드 — 이모지 대신 아이콘을 쓰므로 글자만 남깁니다. -->
     <string name="course_sunrise_at">일출 %1$s</string>
     <string name="course_sunset_at">일몰 %1$s</string>

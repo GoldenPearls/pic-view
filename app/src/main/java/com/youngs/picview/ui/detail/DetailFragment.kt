@@ -1,7 +1,6 @@
 package com.youngs.picview.ui.detail
 
 import android.content.Intent
-import android.net.Uri
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.util.Log
@@ -21,6 +20,7 @@ import com.bumptech.glide.Glide
 import com.youngs.picview.BuildConfig
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
+import com.youngs.picview.util.openDirections
 import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.model.DetailItem
@@ -74,7 +74,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.youngs.picview.ui.model.SpotItem
 import kotlinx.coroutines.launch
-import java.net.URLEncoder
 import java.time.LocalTime
 import com.youngs.picview.util.OverviewDigest
 import com.youngs.picview.util.OverviewFormatter
@@ -916,34 +915,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     private fun trimNumber(value: Double): String =
         if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(value)
 
-    private fun openNavigation(spot: SpotItem) {
-        val encodedName = URLEncoder.encode(spot.title, "UTF-8")
-
-        // 좌표가 없으면(다녀온 곳에서 왔는데 아직 못 채운 경우) 이름으로
-        // 검색한 지도를 엽니다. 빈 좌표로 길찾기를 열면 바다 한가운데가 나옵니다.
-        if (spot.mapx.isBlank() || spot.mapy.isBlank()) {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://map.naver.com/v5/search/$encodedName"))
-            )
-            return
-        }
-
-        // 1. 네이버 지도 앱 실행 스킴
-        val appUrl = "nmap://route/car?dlat=${spot.mapy}&dlng=${spot.mapx}" +
-                "&dname=$encodedName&appname=${BuildConfig.APPLICATION_ID}"
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(appUrl)).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
-        }
-
-        // 2. 앱이 없으면 웹 지도로 폴백
-        if (intent.resolveActivity(requireContext().packageManager) != null) {
-            startActivity(intent)
-        } else {
-            val webUrl = "https://map.naver.com/v5/directions/-/" +
-                    "${spot.mapx},${spot.mapy},$encodedName,,,/car"
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)))
-        }
-    }
+    private fun openNavigation(spot: SpotItem) = openDirections(requireContext(), spot)
 
     private fun loadImages(spot: SpotItem) {
         val cachedImages = imageCache[spot.contentId]

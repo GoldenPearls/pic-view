@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 오늘의 빛 스케줄 결과. 상단 요약 + 타임라인. -->
+<!-- 코스 결과. 요약 + 타임라인 + 저장. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -38,14 +38,6 @@
             android:layout_marginStart="@dimen/space_xs"
             android:layout_weight="1"
             android:text="@string/course_result_title" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_result_save"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/course_save"
-            android:textColor="@color/maple_600" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -54,7 +46,7 @@
         android:clipToPadding="false"
         android:paddingBottom="@dimen/space_3xl"
         app:layout_constraintTop_toBottomOf="@id/layout_result_top"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/layout_result_bottom"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
@@ -64,149 +56,105 @@
             android:orientation="vertical">
 
             <!--
-              ── 오늘의 코스 요약 ──
+              ── 코스 요약 ──
 
-              예전에는 단풍색 한 덩어리 안에 세 줄이 같은 무게로 쌓여
-              무엇이 제목이고 무엇이 수치인지 읽히지 않았고, 날짜가
-              어디에도 없어 "언제의 코스인지"를 모른 채 보게 됐습니다.
-
-              지금은 세 층입니다 — 날짜(언제) → 한 줄 설명(왜 이 순서) →
-              숫자 세 칸(몇 곳·얼마·얼마나 멀리). 일출·일몰은 이모지 대신
-              아이콘을 달고 좌우 두 칸으로 나눕니다.
+              언제(날짜 알약) → 왜 이 순서인지 한 줄 → 하루의 빛 위에 놓인
+              정거장 → 숫자 세 칸. 화면에서 가장 진한 덩어리였던 단풍색
+              카드와 검은 알약을 걷어, 색은 빛 막대와 사진만 갖습니다.
             -->
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/screen_padding"
-                android:layout_marginBottom="@dimen/space_xl"
-                app:cardBackgroundColor="@color/maple_500"
-                app:cardCornerRadius="@dimen/radius_card"
-                app:cardElevation="0dp">
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/screen_padding"
+                android:paddingBottom="@dimen/space_xl">
+
+                <TextView
+                    android:id="@+id/tv_result_date"
+                    style="@style/Text.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_day_chip"
+                    android:drawablePadding="6dp"
+                    android:gravity="center_vertical"
+                    android:lineSpacingExtra="0dp"
+                    android:minHeight="@dimen/touch_target"
+                    android:paddingHorizontal="@dimen/space_l"
+                    android:textColor="@color/maple_700"
+                    android:textStyle="bold"
+                    tools:text="2026.08.27 (목) · 09:10 출발" />
+
+                <TextView
+                    android:id="@+id/tv_result_narration"
+                    style="@style/Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:lineSpacingExtra="5dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp"
+                    tools:text="내장산의 일몰 골든아워에 맞춰 동선을 짰어요." />
+
+                <com.youngs.picview.ui.course.CourseLightBar
+                    android:id="@+id/view_result_light"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:importantForAccessibility="no" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="@dimen/space_l">
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:orientation="horizontal">
 
-                    <!--
-                      날짜·출발 시각은 결과를 보고 나서 고치고 싶어집니다 —
-                      "한 시간 늦게 나갈걸", "이건 내일 하자". 그때마다 입력
-                      화면으로 되돌아가 동행·체류·이동·목적을 다시 고르게
-                      하면 아무도 고치지 않습니다. 여기서 바로 누릅니다.
-                    -->
                     <TextView
-                        android:id="@+id/tv_result_date"
+                        android:id="@+id/tv_result_sunrise"
+                        style="@style/Text.Caption"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        tools:text="일출 06:00" />
+
+                    <TextView
+                        android:id="@+id/tv_result_sunset"
                         style="@style/Text.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_dark"
-                        android:drawablePadding="6dp"
-                        android:gravity="center_vertical"
-                        android:letterSpacing="0.02"
-                        android:minHeight="32dp"
-                        android:paddingHorizontal="@dimen/space_m"
-                        android:paddingVertical="4dp"
-                        android:textColor="@color/white"
-                        app:drawableStartCompat="@drawable/ic_calendar"
-                        app:drawableEndCompat="@drawable/baseline_chevron_right_24"
-                        app:drawableTint="#B3FFFFFF"
-                        tools:text="2026.08.27 (목) · 09:09 출발" />
+                        tools:text="골든아워 18:09 · 일몰 19:09" />
+                </LinearLayout>
 
-                    <!--
-                      설명 한 줄.
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:background="@color/divider" />
 
-                      처음에는 Text.Title(마포백패킹 21sp)로 크게 넣었는데,
-                      LLM 문장이 두세 줄로 오면 카드 절반을 굵은 제목체가
-                      덮어 읽기 전에 먼저 부담이 됐습니다. 이 문장은 제목이
-                      아니라 **설명**이라, 본문 서체로 차분하게 둡니다.
-                      카드의 무게는 아래 숫자 세 칸이 받습니다.
-                    -->
-                    <TextView
-                        android:id="@+id/tv_result_narration"
-                        style="@style/Text.Body"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_s"
-                        android:lineSpacingExtra="5dp"
-                        android:textColor="#F2FFFFFF"
-                        android:textSize="15sp"
-                        tools:text="내장산의 일몰 골든아워에 맞춰 동선을 짰어요." />
-
-                    <!-- 일출·일몰 — 하루의 양 끝이라 좌우로 맞붙입니다. -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_m"
-                        android:background="@drawable/bg_pill_dark"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="@dimen/space_m"
-                        android:paddingVertical="@dimen/space_s">
-
-                        <TextView
-                            android:id="@+id/tv_result_sunrise"
-                            style="@style/Text.Caption"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:drawablePadding="6dp"
-                            android:gravity="center_vertical"
-                            android:textColor="@color/white"
-                            app:drawableStartCompat="@drawable/ic_sunrise_line"
-                            app:drawableTint="@color/golden_300"
-                            tools:text="일출 06:00" />
-
-                        <View
-                            android:layout_width="1dp"
-                            android:layout_height="16dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginHorizontal="@dimen/space_m"
-                            android:background="#33FFFFFF" />
-
-                        <TextView
-                            android:id="@+id/tv_result_sunset"
-                            style="@style/Text.Caption"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:drawablePadding="6dp"
-                            android:gravity="center_vertical"
-                            android:textColor="@color/white"
-                            app:drawableStartCompat="@drawable/ic_sunset_line"
-                            app:drawableTint="@color/golden_300"
-                            tools:text="일몰 19:09" />
-                    </LinearLayout>
-
-                    <!-- 숫자 세 칸. 값을 크게, 라벨을 아래 작게 둡니다. -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_l"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="@dimen/space_m"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Text.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/course_stat_places" />
 
                             <TextView
                                 android:id="@+id/tv_result_stat_count"
                                 style="@style/Text.SectionTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/white"
                                 tools:text="3곳" />
-
-                            <TextView
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/course_stat_places"
-                                android:textColor="#99FFFFFF"
-                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -214,22 +162,19 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Text.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/course_stat_duration" />
 
                             <TextView
                                 android:id="@+id/tv_result_stat_time"
                                 style="@style/Text.SectionTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/white"
                                 tools:text="2시간 54분" />
-
-                            <TextView
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/course_stat_duration"
-                                android:textColor="#99FFFFFF"
-                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -239,32 +184,25 @@
                             android:orientation="vertical">
 
                             <TextView
+                                style="@style/Text.Caption"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/course_stat_distance" />
+
+                            <TextView
                                 android:id="@+id/tv_result_stat_distance"
                                 style="@style/Text.SectionTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/white"
                                 tools:text="3km" />
-
-                            <TextView
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/course_stat_distance"
-                                android:textColor="#99FFFFFF"
-                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
-                    </LinearLayout>
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                style="@style/Text.SectionTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/screen_padding"
-                android:layout_marginBottom="@dimen/space_m"
-                android:text="@string/course_timeline" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider" />
+            </LinearLayout>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_course_stops"
@@ -330,6 +268,31 @@
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- ── 저장 ── 다시 고친 코스와 새 코스에서만 보입니다. -->
+    <FrameLayout
+        android:id="@+id/layout_result_bottom"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bottom_bar"
+        android:elevation="12dp"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingTop="14dp"
+        android:paddingBottom="@dimen/space_xl"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_result_save"
+            style="@style/Button.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:text="@string/course_save"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/maple_500" />
+    </FrameLayout>
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progress_result"

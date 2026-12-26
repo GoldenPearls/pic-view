@@ -218,4 +218,86 @@ class CoursePlannerTest {
         assertTrue("요약이 비면 안 된다", summary.isNotBlank())
         assertTrue("스팟 수가 들어가야 한다", summary.contains("곳"))
     }
+
+    private fun request(from: LocalTime, to: LocalTime, max: Int = 5) =
+        CourseRequest(from, to, TravelMode.CAR, maxStops = max)
+
+    /** 앞 정거장을 떠나 이동한 뒤에야 다음 정거장에 닿을 수 있습니다. */
+    private fun assertReachable(course: com.youngs.picview.domain.course.ShootingCourse) {
+        course.stops.zipWithNext { a, b ->
+            val earliest = a.leaveAt.plusMinutes(b.travelMinutes.toLong())
+            assertTrue(
+                "${a.spot.title} ${a.leaveAt} 출발, ${b.travelMinutes}분 이동인데 " +
+                    "${b.spot.title} 도착이 ${b.arriveAt}",
+                earliest <= b.arriveAt
+            )
+        }
+    }
+
+    @Test
+    fun `어느 시각에 출발해도 이동 시간이 모자라지 않는다`() {
+        for (hour in 5..20) for (minute in listOf(0, 20, 40)) for (hours in listOf(2, 4, 6, 10)) {
+            val from = LocalTime.of(hour, minute)
+            val to = from.plusHours(hours.toLong()).takeIf { it > from } ?: LocalTime.of(23, 30)
+            val course = CoursePlanner.plan(allSpots, sun, request(from, to))
+            assertReachable(course)
+            course.stops.firstOrNull()?.let {
+                assertTrue("출발($from)보다 이른 도착: ${it.arriveAt}", it.arriveAt >= from)
+            }
+        }
+    }
+
+    @Test
+    fun `골든아워 도중에 출발하면 도착도 그 뒤다`() {
+        // 일몰 19:39, 골든아워 18:39 부터
+        val course = CoursePlanner.plan(
+            allSpots, sun, request(LocalTime.of(19, 0), LocalTime.of(21, 0), 3)
+        )
+        assertTrue(course.stops.first().arriveAt >= LocalTime.of(19, 0))
+        assertEquals(LightPhase.SUNSET, course.stops.first().phase)
+    }
+
+    @Test
+    fun `한 곳만 바꾸면 나머지 곳과 시각은 그대로다`() {
+        val request = request(LocalTime.of(13, 0), LocalTime.of(21, 0), 3)
+        val course = CoursePlanner.plan(allSpots, sun, request)
+        course.stops.indices.forEach { index ->
+            val next = CoursePlanner.replaceStop(course, index, allSpots, request) ?: return@forEach
+            assertTrue(next.stops[index].spot.contentId !in course.stops.map { it.spot.contentId })
+            course.stops.forEachIndexed { i, stop ->
+                if (i != index) {
+                    assertEquals(stop.spot.contentId, next.stops[i].spot.contentId)
+                    assertEquals(stop.arriveAt, next.stops[i].arriveAt)
+                }
+            }
+            assertReachable(next)
+            assertEquals(next.stops.sumOf { it.travelKm }, next.totalDistanceKm, 0.001)
+        }
+        assertTrue(
+            "바꿀 수 있는 자리가 하나는 있어야 한다",
+            course.stops.indices.any {
+                CoursePlanner.replaceStop(course, it, allSpots, request) != null
+            }
+        )
+    }
+
+    @Test
+    fun `바꿀 곳이 없으면 null 이다`() {
+        val request = request(LocalTime.of(13, 0), LocalTime.of(21, 0), 3)
+        val course = CoursePlanner.plan(allSpots, sun, request)
+        assertEquals(
+            null,
+            CoursePlanner.replaceStop(course, 0, course.stops.map { it.spot }, request)
+        )
+    }
+
+    @Test
+    fun `첫 곳을 빼면 다음 곳의 이동 시간이 사라진다`() {
+        val request = request(LocalTime.of(13, 0), LocalTime.of(21, 0), 3)
+        val course = CoursePlanner.plan(allSpots, sun, request)
+        val next = CoursePlanner.removeStop(course, 0, request)
+        assertEquals(course.stops.size - 1, next.stops.size)
+        assertEquals(0, next.stops.first().travelMinutes)
+        assertEquals(next.stops.sumOf { it.travelKm }, next.totalDistanceKm, 0.001)
+    }
 }

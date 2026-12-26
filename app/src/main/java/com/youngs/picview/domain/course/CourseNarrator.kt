@@ -30,12 +30,15 @@ object TemplateNarrator : CourseNarrator {
         val golden = course.goldenStops.firstOrNull()
         val head = if (golden != null) {
             "${golden.spot.title}의 ${golden.phase.label}에 맞춰 동선을 짰어요."
+        } else if (course.stops.size == 1) {
+            "한 곳에 오래 머물며 담는 코스예요."
         } else {
             "이동 거리를 줄이면서 빛이 좋은 순서로 짰어요."
         }
 
         val indoor = course.stops.firstOrNull {
-            it.phase == com.youngs.picview.domain.light.LightPhase.MIDDAY
+            // 한낮이라도 바깥에 서는 곳이면 "피해 가라"는 말이 거꾸로 됩니다.
+            it.phase == com.youngs.picview.domain.light.LightPhase.MIDDAY && it.facts.indoorOption
         }
         val tail = indoor?.let {
             " 빛이 강한 한낮엔 ${it.spot.title}${it.spot.title.byBatchim("으로", "로")} 잠시 피해 가세요."

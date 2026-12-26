@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.youngs.picview.data.repository.CourseRepository
 import com.youngs.picview.domain.course.CoursePlanner
 import com.youngs.picview.domain.course.CourseRequest
+import com.youngs.picview.domain.course.CourseStop
 import com.youngs.picview.domain.course.Narrators
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.TemplateNarrator
@@ -112,7 +113,15 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     fun isPicked(contentId: String): Boolean =
         _pickedIds.value?.contains(contentId) == true
 
-    fun togglePicked(contentId: String) {
+    /**
+     * 담은 곳의 정보. 찜 목록에서 담은 곳은 홈 목록에 없을 수 있어, id 만
+     * 들고 있으면 코스를 짤 때 조용히 사라졌습니다.
+     */
+    private val pickedSpots = mutableMapOf<String, SpotItem>()
+
+    fun togglePicked(spot: SpotItem) {
+        val contentId = spot.contentId
+        pickedSpots[contentId] = spot
         val current = _pickedIds.value.orEmpty().toMutableSet()
         if (!current.remove(contentId)) current.add(contentId)
         _pickedIds.value = current
@@ -131,7 +140,9 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     fun poolFor(all: List<SpotItem>): List<SpotItem> {
         val picked = _pickedIds.value.orEmpty()
         if (picked.isEmpty()) return all
-        return all.filter { it.contentId in picked }
+        val known = all.filter { it.contentId in picked }
+        val knownIds = known.map { it.contentId }.toSet()
+        return known + picked.filter { it !in knownIds }.mapNotNull { pickedSpots[it] }
     }
 
     /**
@@ -147,15 +158,14 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     private val _droppedPicks = MutableLiveData<List<SpotItem>>(emptyList())
     val droppedPicks: LiveData<List<SpotItem>> = _droppedPicks
 
+    /** 이 코스에 꼭 들어가야 하는 곳. 담은 곳이거나, 저장한 코스의 원래 정거장입니다. */
+    private var promised: Set<String> = emptySet()
+    val promisedCount: Int get() = promised.size
+
     private fun updateDroppedPicks(course: ShootingCourse) {
-        val picked = _pickedIds.value.orEmpty()
-        if (picked.isEmpty()) {
-            _droppedPicks.value = emptyList()
-            return
-        }
         val placed = course.stops.map { it.spot.contentId }.toSet()
         _droppedPicks.value = lastSpots.filter {
-            it.contentId in picked && it.contentId !in placed
+            it.contentId in promised && it.contentId !in placed
         }
     }
 
@@ -165,7 +175,18 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         request: CourseRequest,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ) {
+        promised = _pickedIds.value.orEmpty()
+        plan(spots, sun, request, date)
+    }
+
+    private fun plan(
+        spots: List<SpotItem>,
+        sun: SunTimes,
+        request: CourseRequest,
+        date: java.time.LocalDate
+    ) {
         planDate = date
+        swappedOut.clear()
         lastSpots = spots
         lastRequest = request
 
@@ -181,7 +202,8 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
 
         _narrating.value = true
 
-        viewModelScope.launch {
+        narrationJob?.cancel()
+        narrationJob = viewModelScope.launch {
             // 규칙 기반 설명을 먼저 보여 주고, LLM 문구가 오면 갈아끼웁니다.
             // 이렇게 하면 LLM 이 느리거나 실패해도 화면이 비어 보이지 않습니다.
             //
@@ -237,8 +259,12 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         val missing = course.stops.map { it.spot }
             .filter { stop -> fromList.none { it.contentId == stop.contentId } }
         lastSpots = fromList + missing
-        // 이전에 '직접 고르기'로 담아 둔 것은 이 코스와 무관합니다.
-        _pickedIds.value = emptySet()
+        // 이전에 '직접 고르기'로 담아 둔 것은 이 코스와 무관합니다. 지우지는
+        // 않습니다. 저장한 코스를 열어 봤다고 고르던 것이 사라지면 안 됩니다.
+        promised = savedIds
+        swappedOut.clear()
+        narrationJob?.cancel()
+        _narrating.value = false
 
         val start = course.startTime
         val end = course.endTime
@@ -259,6 +285,61 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         _narration.value = summary
         _saved.value = SaveState.IDLE
         _droppedPicks.value = emptyList()
+    }
+
+    /** 앞 코스의 설명이 늦게 도착해 새 코스에 붙지 않게, 새로 짤 때 끊습니다. */
+    private var narrationJob: kotlinx.coroutines.Job? = null
+
+    /** 바꾸기로 이미 내보낸 곳. 두 곳이 번갈아 나오지 않게 합니다. */
+    private val swappedOut = mutableSetOf<String>()
+
+    /**
+     * 한 정거장만 다른 곳으로 바꿉니다.
+     *
+     * @return 그 시간에 갈 만한 곳이 없으면 false
+     */
+    fun swapStop(stop: CourseStop, all: List<SpotItem>): Boolean {
+        val course = _course.value ?: return false
+        val request = lastRequest ?: return false
+        val index = course.indexOf(stop)
+        val oldId = stop.spot.contentId
+
+        val next = CoursePlanner.replaceStop(course, index, all, request, swappedOut + oldId)
+            // 다 돌아봤으면 처음 것부터 다시 권합니다.
+            ?: CoursePlanner.replaceStop(course, index, all, request, setOf(oldId))
+            ?: return false
+        swappedOut += oldId
+        applyEdit(next, oldId)
+        return true
+    }
+
+    /** 한 정거장을 뺍니다. 마지막 한 곳은 빼지 않습니다. */
+    fun removeStop(stop: CourseStop) {
+        val course = _course.value ?: return
+        val request = lastRequest ?: return
+        if (course.stops.size <= 1) return
+        applyEdit(CoursePlanner.removeStop(course, course.indexOf(stop), request), stop.spot.contentId)
+    }
+
+    private fun ShootingCourse.indexOf(stop: CourseStop) =
+        stops.indexOfFirst { it.spot.contentId == stop.spot.contentId }
+
+    private fun applyEdit(next: ShootingCourse, leftId: String) {
+        // 스스로 뺀 곳을 "못 들어갔어요"라고 말하지 않습니다.
+        promised = promised - leftId
+        // 날짜를 바꿔 다시 짤 때도 손본 구성이 이어지게 합니다.
+        lastSpots = next.stops.map { it.spot }
+        lastRequest = lastRequest?.let {
+            it.copy(startTime = next.startTime ?: it.startTime, maxStops = next.stops.size)
+        }
+        _saved.value = SaveState.IDLE
+
+        narrationJob?.cancel()
+        _narrating.value = false
+        narrationJob = viewModelScope.launch {
+            _narration.value = TemplateNarrator.narrate(next)
+        }
+        _course.value = next
     }
 
     /**
@@ -295,7 +376,7 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 .takeIf { it > startAt } ?: java.time.LocalTime.of(23, 30)
 
             _rescheduling.value = false
-            generate(spots, sun, base.copy(startTime = startAt, endTime = end), date)
+            plan(spots, sun, base.copy(startTime = startAt, endTime = end), date)
         }
     }
 

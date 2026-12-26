@@ -1,96 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    빛 스케줄 타임라인의 한 정거장.
+    타임라인의 한 정거장.
 
-    좌측에 시각과 연결선, 우측에 장소 카드.
-    골든아워 정거장은 노드 색과 배지로 강조합니다.
+    왼쪽 축에 시각, 오른쪽에 사진이 먼저 보이는 카드. 이동 시간은 카드 안이
+    아니라 **카드와 카드 사이**에 둡니다. 이동은 장소의 정보가 아니라
+    두 장소 사이의 일이라서입니다.
+    시각은 칸에 맞춰 줄어듭니다. 큰 글씨에서 "21:10"이 "21:1"로 잘렸습니다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:paddingHorizontal="@dimen/screen_padding">
 
-    <!-- ── 좌측 : 시각 + 노드 + 연결선 ── -->
+    <!-- ── 앞 정거장에서 오는 길 ── -->
     <LinearLayout
-        android:layout_width="@dimen/timeline_time_width"
-        android:layout_height="match_parent"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:id="@+id/row_stop_travel"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="@dimen/timeline_time_width"
+            android:layout_height="match_parent">
+
+            <View
+                android:layout_width="@dimen/timeline_line_width"
+                android:layout_height="match_parent"
+                android:layout_gravity="center_horizontal"
+                android:background="@color/divider" />
+        </FrameLayout>
 
         <TextView
-            android:id="@+id/tv_stop_time"
-            style="@style/Text.ClockTime"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            tools:text="19:09" />
-
-        <View
-            android:id="@+id/view_stop_node"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:layout_marginTop="@dimen/space_xs"
-            android:background="@drawable/bg_timeline_node" />
-
-        <!-- 시안의 축 라벨 — 여명·골든아워·석양·블루아워를 축이 직접 말합니다. -->
-        <TextView
-            android:id="@+id/tv_stop_phase_word"
+            android:id="@+id/tv_stop_travel"
             style="@style/Text.Caption"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="center"
-            android:textSize="@dimen/text_caption"
-            android:textStyle="bold"
-            tools:text="석양" />
-
-        <View
-            android:id="@+id/view_stop_line"
-            android:layout_width="@dimen/timeline_line_width"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:layout_marginTop="2dp"
-            android:background="@color/divider" />
+            android:layout_marginStart="@dimen/space_s"
+            android:drawablePadding="6dp"
+            android:gravity="center_vertical"
+            tools:text="이동 20분 · 8.8km" />
     </LinearLayout>
 
-    <!-- ── 우측 : 장소 카드 ── -->
-    <com.google.android.material.card.MaterialCardView
-        style="@style/Card.Elevated"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/space_s"
-        android:layout_marginBottom="@dimen/space_m">
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
+        <!-- ── 왼쪽 : 시각과 빛 ── -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="@dimen/space_l">
+            android:layout_width="@dimen/timeline_time_width"
+            android:layout_height="match_parent"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-            <!-- 이동 정보 : 첫 정거장은 숨김 -->
             <TextView
-                android:id="@+id/tv_stop_travel"
-                style="@style/Text.Caption"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/space_xs"
-                tools:text="↳ 이동 20분 · 8.8km" />
+                android:id="@+id/tv_stop_time"
+                style="@style/Text.ClockTime"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:letterSpacing="0"
+                app:autoSizeMaxTextSize="@dimen/text_section"
+                app:autoSizeMinTextSize="12dp"
+                app:autoSizeStepGranularity="1dp"
+                app:autoSizeTextType="uniform"
+                android:layout_marginTop="@dimen/space_xs"
+                android:maxLines="1"
+                tools:text="19:09" />
 
-            <!-- 시안대로 실사진이 카드에 들어갑니다(관광공사 API 대표 사진). -->
+            <View
+                android:id="@+id/view_stop_node"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginTop="@dimen/space_xs"
+                android:background="@drawable/bg_timeline_node" />
+
+            <View
+                android:id="@+id/view_stop_line"
+                android:layout_width="@dimen/timeline_line_width"
+                android:layout_height="0dp"
+                android:layout_marginTop="2dp"
+                android:layout_weight="1"
+                android:background="@color/divider" />
+        </LinearLayout>
+
+        <!-- ── 오른쪽 : 장소 카드 ── -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/card_stop"
+            style="@style/Card.Elevated"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
-                    app:cardCornerRadius="10dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="136dp">
 
                     <ImageView
                         android:id="@+id/iv_stop_photo"
@@ -99,76 +116,101 @@
                         android:background="@color/bg_image_placeholder"
                         android:contentDescription="@null"
                         android:scaleType="centerCrop" />
-                </com.google.android.material.card.MaterialCardView>
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/space_m"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/tv_stop_title"
-                            style="@style/Text.SectionTitle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            tools:text="내장산국립공원" />
-
-                        <TextView
-                            android:id="@+id/tv_stop_score"
-                            style="@style/Text.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_score_chip"
-                            android:paddingHorizontal="@dimen/space_s"
-                            android:paddingVertical="2dp"
-                            android:textColor="@color/score_chip_text"
-                            android:textStyle="bold"
-                            tools:text="95" />
-                    </LinearLayout>
-
-                    <!-- 빛 조건 배지 -->
+                    <!-- 그 시각의 빛. 바탕색이 빛의 색입니다. -->
                     <TextView
                         android:id="@+id/tv_stop_phase"
                         style="@style/Text.Caption"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_xs"
+                        android:layout_gravity="bottom|start"
+                        android:layout_margin="@dimen/space_m"
                         android:background="@drawable/bg_phase_badge"
-                        android:paddingHorizontal="@dimen/space_s"
-                        android:paddingVertical="3dp"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:textColor="@color/white"
                         android:textStyle="bold"
                         tools:text="일몰 골든아워 · 서향" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/space_l"
+                    android:paddingTop="@dimen/space_m">
+
+                    <TextView
+                        android:id="@+id/tv_stop_title"
+                        style="@style/Text.SectionTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        tools:text="내장산국립공원" />
+
+                    <TextView
+                        android:id="@+id/tv_stop_stay"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        tools:text="18:10~19:20 · 70분 머물기" />
+
+                    <TextView
+                        android:id="@+id/tv_stop_reason"
+                        style="@style/Text.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_s"
+                        android:textColor="@color/text_primary"
+                        tools:text="단풍터널은 역광이 살아나는 늦은 오후가 절정이에요" />
+
+                    <TextView
+                        android:id="@+id/tv_stop_guide"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        tools:text="추천 구도 · 삼분할" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="@dimen/space_s">
+
+                    <TextView
+                        android:id="@+id/btn_stop_directions"
+                        style="@style/Text.CourseAction"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/action_navigate"
+                        android:textColor="@color/maple_600" />
+
+                    <TextView
+                        android:id="@+id/btn_stop_swap"
+                        style="@style/Text.CourseAction"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/course_stop_swap" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/btn_stop_remove"
+                        style="@style/Text.CourseAction"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/course_stop_remove"
+                        android:textColor="@color/text_caption" />
                 </LinearLayout>
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/tv_stop_reason"
-                style="@style/Text.Body"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_s"
-                tools:text="단풍터널은 역광이 살아나는 늦은 오후가 절정이에요" />
-
-            <TextView
-                android:id="@+id/tv_stop_guide"
-                style="@style/Text.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_xs"
-                android:textColor="@color/maple_600"
-                tools:text="📷 추천 구도 : 삼분할 격자" />
-
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+        </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 </LinearLayout>

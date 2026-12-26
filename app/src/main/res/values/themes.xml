@@ -506,4 +506,22 @@
         <item name="android:minHeight">@dimen/touch_target</item>
         <item name="cornerRadius">@dimen/radius_button</item>
     </style>
+
+    <!-- 코스 카드 아래의 글자 버튼. -->
+    <style name="Text.CourseAction" parent="Text.Body">
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">@dimen/touch_target</item>
+        <item name="android:minWidth">@dimen/touch_target</item>
+        <item name="android:paddingStart">@dimen/space_s</item>
+        <item name="android:paddingEnd">@dimen/space_s</item>
+        <item name="android:lineSpacingExtra">0dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+    <!-- 코스 화면의 작은 사진. -->
+    <style name="Shape.CoursePhoto" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
 </resources>

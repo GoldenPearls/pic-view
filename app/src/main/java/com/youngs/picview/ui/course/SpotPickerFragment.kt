@@ -61,7 +61,7 @@ class SpotPickerFragment : Fragment(R.layout.fragment_spot_picker) {
         binding.btnPickerBack.setOnClickListener { parentFragmentManager.popBackStack() }
 
         adapter = PickAdapter { spot ->
-            courseViewModel.togglePicked(spot.contentId)
+            courseViewModel.togglePicked(spot)
         }
         binding.rvPicker.adapter = adapter
         binding.rvPicker.itemAnimator = null
