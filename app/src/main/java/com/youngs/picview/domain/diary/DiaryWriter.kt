@@ -35,7 +35,7 @@ object TemplateDiaryWriter : DiaryWriter {
         val places = day.visits.joinToString(", ") { it.title }
 
         val body = buildString {
-            append("$dateText, 정읍에서 ${day.visits.size}곳을 다녀왔다.\n\n")
+            append("$dateText, ${day.visits.size}곳을 다녀왔다.\n\n")
             day.visits.forEach { visit ->
                 val time = visit.visitedAt.toDiaryLocalTime().format(TIME_FMT)
                 val phase = runCatching { LightPhase.valueOf(visit.phaseName) }
@@ -50,7 +50,7 @@ object TemplateDiaryWriter : DiaryWriter {
         }
 
         return DiaryDraft(
-            title = "$dateText 정읍 출사",
+            title = "$dateText 출사",
             body = body.trim(),
             generatedByLlm = false
         )
@@ -102,7 +102,7 @@ class GeminiDiaryWriter(
         }
 
         return """
-            아래는 전북 정읍에서 사진을 찍으며 하루를 보낸 방문 기록이다.
+            아래는 사진을 찍으며 하루를 보낸 방문 기록이다.
             이걸 바탕으로 짧은 출사 일기를 써라.
 
             날짜: $dateText
@@ -126,7 +126,7 @@ class GeminiDiaryWriter(
             ?.substringAfter(":")
             ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: "${day.date.format(PROMPT_DATE)} 정읍 출사"
+            ?: "${day.date.format(PROMPT_DATE)} 출사"
 
         val body = lines
             .filterNot { it === titleLine }

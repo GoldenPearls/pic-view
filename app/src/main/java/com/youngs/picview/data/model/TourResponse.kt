@@ -38,6 +38,9 @@ data class TourItem(
     @SerializedName("firstimage") val firstimage: String? = null,
     @SerializedName("mapx") val mapx: String? = null,
     @SerializedName("mapy") val mapy: String? = null,
+    /** 법정동 시도·시군구 코드. 내 위치가 어느 지역인지 알아낼 때 씁니다. */
+    @SerializedName("lDongRegnCd") val regnCode: String? = null,
+    @SerializedName("lDongSignguCd") val signguCode: String? = null,
     /** 수정일(yyyyMMddHHmmss). 정보 최신성 점수에 씁니다. */
     @SerializedName("modifiedtime") val modifiedTime: String? = null
 )

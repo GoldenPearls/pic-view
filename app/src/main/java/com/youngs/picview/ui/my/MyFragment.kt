@@ -35,6 +35,7 @@ import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.mission.MissionFragment
 import com.youngs.picview.ui.onboarding.OnboardingActivity
 import com.youngs.picview.util.AppPrefs
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.FontStep
 import com.youngs.picview.util.SunCountdown
 import com.youngs.picview.util.applyTopSystemBarInset
@@ -88,7 +89,10 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
         setupActions()
         setupLists()
         renderToday()
-        renderNextTrip()
+        CurrentRegion.live.observe(viewLifecycleOwner) {
+            renderNextTrip()
+            renderLightNote(viewModel.visits.value.orEmpty())
+        }
 
         viewModel.courses.observe(viewLifecycleOwner) {
             binding.tvStatCourse.text = it.size.toString()
@@ -224,9 +228,12 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
 
         val spot = mainViewModel.spotData.value?.firstOrNull()
         if (spot == null) {
-            binding.tvTodayPlace.setText(R.string.my_today_place_fallback)
+            binding.tvTodayPlace.setText(
+                if (CurrentRegion.value.isJeongeup) R.string.my_today_place_fallback
+                else R.string.my_today_place_loading
+            )
             binding.tvTodayLine.setText(R.string.my_today_fallback)
-            binding.ivTodayPhoto.setImageResource(R.drawable.spot_uhwajeong)
+            binding.ivTodayPhoto.setImageResource(todayFallbackPhoto)
             return
         }
 
@@ -235,8 +242,8 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
 
         Glide.with(binding.ivTodayPhoto)
             .load(spot.imageUrl.takeIf { it.isNotBlank() })
-            .placeholder(R.drawable.spot_uhwajeong)
-            .error(R.drawable.spot_uhwajeong)
+            .placeholder(todayFallbackPhoto)
+            .error(todayFallbackPhoto)
             .centerCrop()
             .into(binding.ivTodayPhoto)
     }
@@ -384,8 +391,18 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
 
     // ─────────────────────── 다음에 가볼 정읍 ───────────────────────
 
+    /** 우화정은 정읍의 정자입니다. 다른 지역 장소 옆에 두면 그곳 사진으로 읽힙니다. */
+    private val todayFallbackPhoto: Int
+        get() = if (CurrentRegion.value.isJeongeup) R.drawable.spot_uhwajeong
+        else R.drawable.bg_image_placeholder
+
     private fun renderNextTrip() {
-        val next: SeasonHighlight = SeasonHighlights.upcoming(limit = 1).firstOrNull() ?: return
+        val next: SeasonHighlight? = SeasonHighlights
+            .upcoming(limit = 1, from = SeasonHighlights.forRegion(CurrentRegion.value))
+            .firstOrNull()
+        // 절정 시기를 정리하지 않은 지역이면 카드를 두지 않습니다.
+        binding.cardNext.isVisible = next != null
+        if (next == null) return
 
         binding.tvNextTitle.text = next.title
         binding.tvNextTip.text = next.tip
@@ -402,7 +419,7 @@ class MyFragment : Fragment(R.layout.fragment_my), MainActivity.TabRoot {
     // ─────────────────────── 빛 수집 노트 ───────────────────────
 
     private fun renderLightNote(visits: List<VisitLogEntity>) {
-        val progress = Missions.progress(visits)
+        val progress = Missions.progress(visits, CurrentRegion.value)
         noteAdapter.submitList(progress)
         binding.tvLightNoteCount.text = getString(
             R.string.my_light_note_count,

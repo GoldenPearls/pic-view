@@ -9,6 +9,7 @@ import com.youngs.picview.data.model.DetailIntroItemWrap
 import com.youngs.picview.data.model.DetailItems
 import com.youngs.picview.data.model.ImageItems
 import com.youngs.picview.data.model.Items
+import com.youngs.picview.data.model.RegionCodeItems
 import java.lang.reflect.Type
 
 /**
@@ -28,6 +29,7 @@ object TourApiGson {
             .registerTypeAdapter(DetailItems::class.java, ObjectOrNull(plain))
             .registerTypeAdapter(ImageItems::class.java, ObjectOrNull(plain))
             .registerTypeAdapter(DetailIntroItemWrap::class.java, ObjectOrNull(plain))
+            .registerTypeAdapter(RegionCodeItems::class.java, ObjectOrNull(plain))
             .create()
     }
 

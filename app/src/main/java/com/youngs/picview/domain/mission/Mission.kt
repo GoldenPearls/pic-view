@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import com.youngs.picview.R
 import com.youngs.picview.data.local.VisitLogEntity
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.region.Region
 import com.youngs.picview.domain.season.Season
 import java.time.Instant
 import java.time.LocalDateTime
@@ -57,6 +58,8 @@ data class Mission(
     @DrawableRes val stampRes: Int,
     val target: Int,
     val places: List<String> = emptyList(),
+    /** 정읍의 특정 장소에서만 할 수 있는 미션. 다른 지역에서는 권하지 않습니다. */
+    val jeongeupOnly: Boolean = false,
     val countOf: (List<VisitLogEntity>) -> Int
 ) {
     /** 이 미션을 [spotTitle] 장소에서 할 수 있는지. */
@@ -101,7 +104,7 @@ data class MissionProgress(
  * 조건은 **실제로 판정할 수 있는 것만** 씁니다. 화면에 조건을 적어 놓고
  * 영원히 안 채워지는 미션은 없느니만 못합니다.
  *
- * 사진 내용은 읽지 못합니다(반사·그림자·색). 그래서 "물에 비친 정읍" 같은
+ * 사진 내용은 읽지 못합니다(반사·그림자·색). 그래서 "물에 비친 풍경" 같은
  * 미션은 피사체가 아니라 **장소**로 조건을 잡습니다. 연못·저수지가 있는
  * 곳에서 찍었다면 물을 봤을 가능성이 높다 — 이 정도가 정직한 선입니다.
  * 사진을 판독한 척하지 않습니다.
@@ -149,7 +152,7 @@ object Missions {
         Mission(
             id = "water_mirror",
             type = MissionType.WEATHER,
-            title = "물에 비친 정읍",
+            title = "물에 비친 풍경",
             requirement = "물가에서 반사가 살아나는 장면 3장 남기기",
             nextHint = "바람이 잔잔한 이른 아침에 수면이 가장 잘 비칩니다",
             badge = "수면의 관찰자",
@@ -217,6 +220,7 @@ object Missions {
             stampRes = R.drawable.stamp_naejangsan_season,
             target = 3,
             places = listOf("내장산"),
+            jeongeupOnly = true,
             countOf = { visits ->
                 val now = Season.now()
                 visits.withPhoto().count { visit ->
@@ -229,8 +233,8 @@ object Missions {
         Mission(
             id = "postcard",
             type = MissionType.RECORD,
-            title = "나만의 정읍 엽서",
-            requirement = "찍은 사진 3장에 프레임을 입혀 나만의 정읍 완성하기",
+            title = "나만의 엽서",
+            requirement = "찍은 사진 3장에 프레임을 입혀 나만의 엽서 완성하기",
             nextHint = "일기에서 사진을 눌러 프레임을 입혀보세요",
             badge = "나만의 큐레이터",
             tags = listOf("프레임", "엽서", "기록"),
@@ -250,6 +254,7 @@ object Missions {
             stampRes = R.drawable.stamp_heritage,
             target = 2,
             places = HERITAGE_SITES,
+            jeongeupOnly = true,
             countOf = { visits ->
                 visits.withPhoto()
                     .filter { visit -> HERITAGE_SITES.any { visit.title.contains(it) } }
@@ -289,6 +294,15 @@ object Missions {
                 compareBy<MissionProgress> { it.isComplete }
                     .thenByDescending { if (it.current > 0) it.ratio else -1f }
             )
+
+    /**
+     * 고른 지역에서 보여 줄 진행도.
+     *
+     * 정읍 전용 미션은 정읍에서만 권하되, 이미 채운 장면은 어디에 있든
+     * 남깁니다. 지역을 바꿨다고 모은 스탬프가 사라지면 안 됩니다.
+     */
+    fun progress(visits: List<VisitLogEntity>, region: Region): List<MissionProgress> =
+        progress(visits).filter { !it.mission.jeongeupOnly || region.isJeongeup || it.current > 0 }
 
     /**
      * 이 장소에서 지금 할 수 있는 미션.

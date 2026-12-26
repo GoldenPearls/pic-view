@@ -243,6 +243,21 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
         }
     }
 
+    /**
+     * 이 지역에 해당하는 곳이 있는 이야기만 남깁니다.
+     * "달·사랑·혁명"은 정읍의 이야기라 다른 지역에서는 대개 0곳입니다.
+     */
+    private fun showStoriesWithSpots() {
+        val present = allSpots.flatMapTo(mutableSetOf()) {
+            SpotStory.of(it.title, SpotTheme.of(it.contentTypeId))
+        }
+        storyByChip.forEach { (chipId, story) ->
+            binding.chipsStory.findViewById<View>(chipId).isVisible = story in present
+        }
+        binding.pillMapReco.isVisible =
+            SpotStory.recommendedFor(viewModel.sunTimes.phaseNow()) in present
+    }
+
     /** 지금 빛에 어울리는 이야기를 아래 알약으로 권합니다. 누르면 그 칩이 켜집니다. */
     private fun renderRecoPill() {
         val story = SpotStory.recommendedFor(viewModel.sunTimes.phaseNow())
@@ -341,6 +356,7 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
         viewModel.spotData.observe(viewLifecycleOwner) { spots ->
             allSpots = spots.orEmpty()
+            showStoriesWithSpots()
             refreshMarkers()
         }
 
@@ -494,7 +510,7 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
     }
 
     /**
-     * 이동 시간(분). 내 위치 기준이고, 모르면 시내 기준입니다.
+     * 이동 시간(분). 내 위치 기준이고, 모르면 지역 중심 기준입니다.
      * 탐색 카드·코스 장소 고르기와 같은 출발점([UserLocation.origin])과
      * 같은 근사식([estimateTravelMinutes])을 써서 화면마다 숫자가 다르지 않습니다.
      */
@@ -504,7 +520,8 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
         // 지도의 위치 소스가 먼저 잡은 좌표가 있으면 공용 저장소에도 나눠 줍니다.
         locationSource.lastLocation?.let { UserLocation.update(it.latitude, it.longitude) }
-        return estimateTravelMinutes(UserLocation.origin().distanceKmTo(target), TravelMode.CAR)
+        val from = UserLocation.origin() ?: return TravelMode.CAR.minMinutes
+        return estimateTravelMinutes(from.distanceKmTo(target), TravelMode.CAR)
     }
 
     /** 체류 시간이 길수록 발품이 드는 곳입니다. 걸음 난이도로 옮겨 말합니다. */

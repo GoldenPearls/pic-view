@@ -37,12 +37,20 @@ import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.domain.score.PhotoScoreEngine
 import com.youngs.picview.domain.weather.ApparentTemperature
 import com.youngs.picview.domain.weather.HourlyTemp
+import com.youngs.picview.data.repository.RegionRepository
+import com.youngs.picview.domain.light.SunCalculator
+import com.youngs.picview.domain.region.Region
+import com.youngs.picview.domain.season.SeasonHighlights
 import com.youngs.picview.domain.weather.SkyState
+import com.youngs.picview.domain.weather.WeatherGrid
+import com.youngs.picview.ui.course.CourseViewModel
+import kotlinx.coroutines.Job
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.ui.model.SpotScoreContext
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.FontStep
 import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.distanceKmTo
 import com.youngs.picview.data.model.WeatherResponse
@@ -61,6 +69,7 @@ class MainActivity : BaseActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
+    private val courseViewModel: CourseViewModel by viewModels()
 
     /** 탭별 Fragment 를 살려 둡니다. 탭을 오갈 때 스크롤 위치가 유지됩니다. */
     private val tabFragments = mutableMapOf<Int, Fragment>()
@@ -116,6 +125,7 @@ class MainActivity : BaseActivity() {
         }
 
         preLoadData()
+        CurrentRegion.live.observe(this, ::onRegionChanged)
         requestLocationIfNeeded()
 
         // 내 위치가 잡히면 접근성 항목(거리)을 다시 매겨 추천순도 내 위치를 따릅니다.
@@ -130,7 +140,7 @@ class MainActivity : BaseActivity() {
 
     /**
      * 거리·이동 시간·접근성 점수가 모두 내 위치에서 재므로 켤 때 한 번 묻습니다.
-     * 거부하면 시내 기준으로 물러나고 문구도 "시내에서" 로 바뀌므로 막히는 곳은 없습니다.
+     * 거부하면 지역 중심 기준으로 물러나고 문구도 "중심에서" 로 바뀌므로 막히는 곳은 없습니다.
      */
     private fun requestLocationIfNeeded() {
         if (UserLocation.hasPermission(this)) {
@@ -556,14 +566,19 @@ class MainActivity : BaseActivity() {
      * 한 시간 전 기온이라도 "—" 보다는 낫고, 실황은 어차피 한 시간 단위라
      * 오차도 그 안입니다.
      */
-    private suspend fun fetchLatestObservation(base: LocalDateTime): WeatherResponse? {
+    private suspend fun fetchLatestObservation(
+        base: LocalDateTime,
+        grid: WeatherGrid
+    ): WeatherResponse? {
         repeat(OBSERVATION_LOOKBACK_HOURS + 1) { back ->
             val at = base.minusHours(back.toLong())
             val response = retryOrNull("WEATHER_API") {
                 RetrofitClient.weatherApiService.getUltraSrtNcst(
                     serviceKey = BuildConfig.TOUR_API_KEY,
                     baseDate = at.format(DateTimeFormatter.ofPattern("yyyyMMdd")),
-                    baseTime = at.format(DateTimeFormatter.ofPattern("HH")) + "00"
+                    baseTime = at.format(DateTimeFormatter.ofPattern("HH")) + "00",
+                    nx = grid.nx,
+                    ny = grid.ny
                 )
             }
             val items = response?.response?.body?.items?.item
@@ -576,6 +591,28 @@ class MainActivity : BaseActivity() {
         return null
     }
 
+    /** 진행 중인 요청. 지역을 바꾸면 끊고 새로 시작합니다. */
+    private var loadJob: Job? = null
+    private var loadGeneration = 0
+
+    private fun applySunTimes(center: LatLng) {
+        viewModel.sunTimes = SunCalculator.at(center, LocalDate.now())
+        viewModel.goldenHourData.value = goldenHourText(viewModel.sunTimes)
+    }
+
+    /** 고른 지역이 바뀌었으면 이전 지역의 값을 비우고 다시 받습니다. */
+    private fun onRegionChanged(region: Region) {
+        if (viewModel.loadedRegionKey == region.key) return
+        loadJob?.cancel()
+        viewModel.clearForNewRegion()
+        courseViewModel.clearForNewRegion()
+        if (region.center == null) {
+            viewModel.sunTimes = SunTimes.EMPTY
+            viewModel.goldenHourData.value = goldenHourText(SunTimes.EMPTY)
+        }
+        preLoadData()
+    }
+
     private fun preLoadData() {
         if (viewModel.cachedWeather != null) {
             viewModel.isLoading.value = false
@@ -583,7 +620,14 @@ class MainActivity : BaseActivity() {
             return
         }
 
-        lifecycleScope.launch {
+        val region = CurrentRegion.value
+        viewModel.loadedRegionKey = region.key
+        val generation = ++loadGeneration
+
+        // 해는 계산으로 나오므로 네트워크를 기다리지 않고 먼저 보여 줍니다.
+        region.center?.let(::applySunTimes)
+
+        loadJob = lifecycleScope.launch {
             try {
                 // 초단기실황은 매시 40분 이후에 그 시각 관측값이 올라옵니다.
                 // 40분 이전이면 한 시간 전을 기준으로 잡습니다.
@@ -593,12 +637,21 @@ class MainActivity : BaseActivity() {
                 // 00:00~00:59 사이에 (오늘 날짜 + 2330) 이라는 없는 조합이 되어
                 // NO_DATA(03) 가 떨어졌습니다.
                 val base = LocalDateTime.now().let { if (it.minute < 40) it.minusHours(1) else it }
-                val dateStr = base.format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                val timeStr = base.format(DateTimeFormatter.ofPattern("HH")) + "00"
 
-                // 세 API 는 서로 의존하지 않으므로 동시에 호출합니다.
+                // 날씨는 지역의 좌표가 있어야 물을 수 있습니다. 처음 고른 지역은
+                // 좌표를 모르므로 촬영지 목록에서 중심을 얻은 뒤에 이어집니다.
+                // 아는 지역이면 기다리지 않고 촬영지와 동시에 부릅니다.
+                val spotsAsync = async { RegionRepository.spots(region) }
+                val centerAsync = async {
+                    region.center ?: Region.centerOf(
+                        spotsAsync.await().orEmpty().mapNotNull { LatLng.parseOrNull(it.mapy, it.mapx) }
+                    )
+                }
+
                 // 각각 독립적으로 재시도하고, 하나가 실패해도 나머지는 그대로 보여 줍니다.
-                val weatherAsync = async { fetchLatestObservation(base) }
+                val weatherAsync = async {
+                    centerAsync.await()?.let { fetchLatestObservation(base, WeatherGrid.of(it)) }
+                }
                 // 단기예보는 02·05·08·11·14·17·20·23시 발표만 유효합니다.
                 // 그중 02시 발표가 그날 03시부터 사흘치를 담고 있어 하루 곡선을
                 // 한 번에 얻습니다. 02:10 이전이면 아직 안 올라왔으므로 전날
@@ -610,61 +663,45 @@ class MainActivity : BaseActivity() {
                 val fcstTime = if (beforeDawn) "2300" else "0200"
 
                 val forecastAsync = async {
+                    val grid = centerAsync.await()?.let(WeatherGrid::of) ?: return@async null
                     retryOrNull("FORECAST_API") {
                         RetrofitClient.weatherApiService.getVilageFcst(
                             serviceKey = BuildConfig.TOUR_API_KEY,
                             baseDate = fcstDate,
-                            baseTime = fcstTime
+                            baseTime = fcstTime,
+                            nx = grid.nx,
+                            ny = grid.ny
                         )
                     }
                 }
-                val astroAsync = async {
-                    retryOrNull("ASTRO_API") {
-                        RetrofitClient.weatherApiService.getAreaRiseSetInfo(
-                            serviceKey = BuildConfig.TOUR_API_KEY,
-                            locdate = dateStr
-                        )
-                    }
-                }
-                val spotsAsync = async {
-                    retryOrNull("TOUR_API") {
-                        RetrofitClient.tourApiService.getJeongeupSpots(BuildConfig.TOUR_API_KEY)
-                    }
-                }
-
                 // 1. 날씨
                 val weatherItems =
                     weatherAsync.await()?.response?.body?.items?.item.orEmpty()
                 val temp = weatherItems.firstOrNull { it.category == "T1H" }?.obsrValue
-                val tempValue = temp?.toDoubleOrNull() ?: 20.0
-                val pty = weatherItems.firstOrNull { it.category == "PTY" }?.obsrValue ?: "0"
+                val tempValue = temp?.toDoubleOrNull()
+                val pty = weatherItems.firstOrNull { it.category == "PTY" }?.obsrValue
                 // 습도·풍속은 체감온도를 내는 데만 씁니다. 같은 응답에 들어 있어
                 // 추가 호출이 없습니다.
                 val humidity = weatherItems.firstOrNull { it.category == "REH" }
                     ?.obsrValue?.toDoubleOrNull()
                 val wind = weatherItems.firstOrNull { it.category == "WSD" }
                     ?.obsrValue?.toDoubleOrNull()
-                val isRaining = pty != "0"
+                val isRaining = pty?.let { it != "0" }
 
                 // 2. 일출/일몰 → 골든아워
                 // 여기서 만든 SunTimes 가 출사 코스 계산의 기준점이 됩니다.
-                val astro = astroAsync.await()?.response?.body?.items?.item
-                val sunTimes = SunTimes(
-                    sunrise = SunTimes.parse(astro?.sunrise),
-                    sunset = SunTimes.parse(astro?.sunset),
-                    // 남중은 meridian 이 아니라 suntransit(HHMMSS 정수)로 옵니다.
-                    meridian = SunTimes.parse(astro?.meridian)
-                        ?: SunTimes.parseTransit(astro?.suntransit),
-                    civilDawn = SunTimes.parse(astro?.civilm),
-                    civilDusk = SunTimes.parse(astro?.civile)
-                )
-                viewModel.sunTimes = sunTimes
+                // 좌표에서 계산합니다. 첫 방문 지역도 여기서는 중심을 압니다.
+                centerAsync.await()?.let { center ->
+                    applySunTimes(center)
+                    CurrentRegion.fillCenter(this@MainActivity, region, center)
+                }
+                val sunTimes = viewModel.sunTimes
 
                 val isGoldenHour = sunTimes.isGoldenHourNow()
                 val goldenText = goldenHourText(sunTimes)
 
                 // 3. 촬영지 목록
-                val rawSpots = spotsAsync.await()?.response?.body?.items?.item.orEmpty()
+                val rawSpots = spotsAsync.await().orEmpty()
                 val lastIndex = (rawSpots.size - 1).coerceAtLeast(1)
                 val breakdowns = mutableMapOf<String, com.youngs.picview.domain.score.PhotoScore>()
                 val contexts = mutableMapOf<String, SpotScoreContext>()
@@ -707,7 +744,8 @@ class MainActivity : BaseActivity() {
                         direction = inferredDirection,
                         bestTime = inferredBestTime,
                         freshnessRank = index.toDouble() / lastIndex,
-                        hasPhoto = !item.firstimage.isNullOrBlank()
+                        hasPhoto = !item.firstimage.isNullOrBlank(),
+                        seasonHighlights = SeasonHighlights.forRegion(region)
                     )
                     // 총점과 근거를 함께 계산합니다. 상세 화면이 "왜 이 점수인지"를
                     // 설명하려면 항목별 값이 필요합니다.
@@ -722,7 +760,7 @@ class MainActivity : BaseActivity() {
                 viewModel.scoreContexts = contexts
                 viewModel.spotData.postValue(spots)
 
-                val weatherResult = if (temp != null) "지금 정읍은 ${temp}℃" else "정읍의 촬영지"
+                val weatherResult = if (temp != null) "${region.shortName} ${temp}℃" else region.shortName
                 if (temp != null || spots.isNotEmpty()) {
                     viewModel.cachedWeather = weatherResult
                     viewModel.cachedGoldenHour = goldenText
@@ -780,8 +818,11 @@ class MainActivity : BaseActivity() {
                 viewModel.goldenHourData.postValue("정보 없음")
                 viewModel.loadFailed.postValue(true)
             } finally {
-                viewModel.isLoading.postValue(false)
-                viewModel.isRefreshing.postValue(false)
+                // 지역을 바꿔 취소된 요청이 새 요청의 로딩 표시를 끄면 안 됩니다.
+                if (generation == loadGeneration) {
+                    viewModel.isLoading.postValue(false)
+                    viewModel.isRefreshing.postValue(false)
+                }
             }
         }
     }

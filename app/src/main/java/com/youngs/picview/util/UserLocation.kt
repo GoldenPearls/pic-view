@@ -18,14 +18,11 @@ import com.youngs.picview.R
  * 예전에는 탐색 목록·코스 장소 고르기는 시내 고정 좌표, 지도 시트만
  * 내 위치를 써서 같은 장소가 화면마다 다른 거리로 나왔습니다.
  *
- * 위치를 모르는 동안(권한 없음·아직 측위 전)에는 [CITY_CENTER] 로 물러나고,
- * 문구도 "시내에서" 로 기준을 밝힙니다. 값이 들어오면 [latLng] 를 보고
+ * 위치를 모르는 동안(권한 없음·아직 측위 전)에는 고른 지역의 중심으로 물러나고,
+ * 문구도 "중심에서" 로 기준을 밝힙니다. 값이 들어오면 [latLng] 를 보고
  * 있는 화면이 스스로 다시 그립니다.
  */
 object UserLocation {
-
-    /** 위치를 모를 때의 기준점 — 정읍 시내(시청 인근). */
-    val CITY_CENTER = LatLng(35.5699, 126.8559)
 
     private val _latLng = MutableLiveData<LatLng?>(null)
 
@@ -35,8 +32,11 @@ object UserLocation {
     /** 지금 알고 있는 내 위치. 화면을 그릴 때 바로 읽는 용도입니다. */
     fun current(): LatLng? = _latLng.value
 
-    /** 거리를 잴 출발점. 내 위치를 알면 그곳, 모르면 시내. */
-    fun origin(): LatLng = current() ?: CITY_CENTER
+    /**
+     * 거리를 잴 출발점. 내 위치를 알면 그곳, 모르면 고른 지역의 중심.
+     * 둘 다 모르면 null 이고, 그때는 거리를 말하지 않습니다.
+     */
+    fun origin(): LatLng? = current() ?: CurrentRegion.value.center
 
     /** 지금 거리 기준이 내 위치인지(true) 시내인지(false). */
     fun isFromMe(): Boolean = current() != null
@@ -59,7 +59,7 @@ object UserLocation {
      * 마지막 위치를 먼저 받아 화면을 빨리 채우고, 이어서 현재 위치를
      * 한 번 더 물어 갱신합니다. 한 번 읽는 것이라 고정밀(GPS)로 묻습니다 —
      * 균형 모드는 네트워크 측위가 없는 기기(무무 등)에서 아무 값도 못 받습니다.
-     * 측위가 아예 안 되면 둘 다 null 이 와서 시내 기준 그대로 남습니다.
+     * 측위가 아예 안 되면 둘 다 null 이 와서 지역 중심 기준 그대로 남습니다.
      */
     @SuppressLint("MissingPermission")
     fun refresh(context: Context) {
@@ -73,11 +73,12 @@ object UserLocation {
     }
 
     /**
-     * "내 위치에서 차로 8분" / "시내에서 차로 1시간 20분".
+     * "내 위치에서 차로 8분" / "중심에서 차로 1시간 20분".
      * 카드·장소 고르기·지도 시트가 모두 이 한 문장을 씁니다.
      */
     fun travelLine(context: Context, to: LatLng, mode: TravelMode = TravelMode.CAR): String {
-        val minutes = estimateTravelMinutes(origin().distanceKmTo(to), mode)
+        val from = origin() ?: return ""
+        val minutes = estimateTravelMinutes(from.distanceKmTo(to), mode)
         val duration = formatTravelMinutes(context, minutes)
         return context.getString(
             if (isFromMe()) R.string.spot_travel_from_me else R.string.spot_travel_from_city,

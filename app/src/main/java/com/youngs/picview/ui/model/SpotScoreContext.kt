@@ -1,10 +1,13 @@
 package com.youngs.picview.ui.model
 
+import com.youngs.picview.domain.season.SeasonHighlight
+
 data class SpotScoreContext(
     val spot: SpotItem,
-    val currentTemp: Double,
+    /** 관측 기온. 못 받았으면 null — 적당한 숫자를 지어내지 않습니다. */
+    val currentTemp: Double?,
     val isGoldenHour: Boolean,
-    val isRaining: Boolean, // 현재 비가 오는지 여부
+    val isRaining: Boolean?, // 현재 비가 오는지 여부. 모르면 null
     val userDistance: Double, // 사용자로부터의 거리 (km). 0 이하면 미측정
     val direction: String, // "WEST", "EAST", "NONE"
     val bestTime: String,  // "MORNING", "AFTERNOON", "SUNSET"
@@ -17,5 +20,8 @@ data class SpotScoreContext(
     val freshnessRank: Double = 0.5,
 
     /** 대표 사진이 등록되어 있는지. 사진이 있는 곳이 촬영지로서 검증된 편입니다. */
-    val hasPhoto: Boolean = false
+    val hasPhoto: Boolean = false,
+
+    /** 이 지역의 절정 시기. 정리한 것이 없는 지역은 빈 목록입니다. */
+    val seasonHighlights: List<SeasonHighlight> = emptyList()
 )

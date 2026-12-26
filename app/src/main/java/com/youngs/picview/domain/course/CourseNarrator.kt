@@ -90,8 +90,12 @@ class GeminiNarrator(
         val sunrise = course.sun.sunrise?.format(fmt) ?: "정보 없음"
         val sunset = course.sun.sunset?.format(fmt) ?: "정보 없음"
 
+        // 고른 지역이 아니라 코스에 담긴 장소의 주소에서 뽑습니다("전북특별자치도 정읍시").
+        val area = course.stops.firstOrNull()?.spot?.addr1.orEmpty()
+            .split(" ").take(2).joinToString(" ").ifBlank { "국내" }
+
         return """
-            너는 전북 정읍의 사진 촬영 안내자다.
+            너는 $area 사진 촬영 안내자다.
             아래는 이미 확정된 출사 코스다. 순서와 장소는 절대 바꾸지 마라.
 
             일출 $sunrise / 일몰 $sunset

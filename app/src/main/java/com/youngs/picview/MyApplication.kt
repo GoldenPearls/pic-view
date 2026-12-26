@@ -2,6 +2,7 @@ package com.youngs.picview
 
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
+import com.youngs.picview.util.CurrentRegion
 
 /**
  * 앱 전역 초기화 자리.
@@ -17,6 +18,7 @@ class MyApplication : Application() {
         // 이 앱은 크림 톤 라이트 디자인 하나로 고정입니다. 시스템 다크 모드를
         // 따라가면 배경·글자색이 뒤집혀, 배경색을 직접 박아 둔 버튼 위의 글자가
         // 사라지는 식의 조합이 생깁니다(온보딩 3장에서 실제로 났습니다).
+        CurrentRegion.init(this)
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
     }
 }

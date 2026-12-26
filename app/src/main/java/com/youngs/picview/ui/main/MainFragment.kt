@@ -27,6 +27,7 @@ import com.youngs.picview.ui.guide.GuideActivity
 import com.youngs.picview.ui.map.MapFragment
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.AppPrefs
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.LatLng
 import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.distanceKmTo
@@ -65,6 +66,11 @@ class MainFragment : Fragment(R.layout.fragment_main) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentMainBinding.bind(view)
+
+        // 약도의 물길 이름은 정읍천입니다. 다른 지역에서는 이름을 붙이지 않습니다.
+        CurrentRegion.live.observe(viewLifecycleOwner) {
+            binding.tvMapRiver.isVisible = it.isJeongeup
+        }
 
         // 헤더가 접히면 정렬 줄이 화면 맨 위로 올라옵니다.
         // AppBar 가 상태바를 피하지 않으면 그때 칩이 시계·배터리에 겹칩니다.
@@ -313,11 +319,11 @@ class MainFragment : Fragment(R.layout.fragment_main) {
     private fun sorted(list: List<SpotItem>): List<SpotItem> = when (sortMode) {
         SortMode.RECO -> list.sortedByDescending { it.score }
         SortMode.DIST -> {
-            // 내 위치에서 가까운 순. 위치를 모르면 시내 기준(UserLocation.origin).
+            // 내 위치에서 가까운 순. 위치를 모르면 지역 중심 기준(UserLocation.origin).
             val from = UserLocation.origin()
             list.sortedBy { spot ->
                 LatLng.parseOrNull(spot.mapy, spot.mapx)
-                    ?.let { from.distanceKmTo(it) }
+                    ?.let { from?.distanceKmTo(it) }
                     ?: Double.MAX_VALUE
             }
         }

@@ -41,12 +41,14 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/tv_tourist_info"
                     style="@style/Text.SectionTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/senior_tourist_info" />
 
                 <TextView
+                    android:id="@+id/tv_tourist_number"
                     style="@style/Text.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

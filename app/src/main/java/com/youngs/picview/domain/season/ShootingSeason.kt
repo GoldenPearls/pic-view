@@ -2,6 +2,7 @@ package com.youngs.picview.domain.season
 
 import androidx.annotation.DrawableRes
 import com.youngs.picview.R
+import com.youngs.picview.domain.region.Region
 import java.time.LocalDate
 import java.time.MonthDay
 import java.time.YearMonth
@@ -211,12 +212,25 @@ object SeasonHighlights {
         )
     )
 
-    fun of(season: Season): List<SeasonHighlight> =
-        ALL.filter { it.season == season }.sortedBy { it.peakStart }
+    /**
+     * 이 지역의 절정 시기.
+     *
+     * 직접 정리한 지역(지금은 정읍)만 있습니다. 벚꽃·단풍은 남북으로 몇 주씩
+     * 차이 나므로 정읍의 날짜를 다른 지역에 빌려주지 않습니다.
+     */
+    fun forRegion(region: Region): List<SeasonHighlight> =
+        if (region.isJeongeup) ALL else emptyList()
+
+    fun of(season: Season, from: List<SeasonHighlight> = ALL): List<SeasonHighlight> =
+        from.filter { it.season == season }.sortedBy { it.peakStart }
 
     /** 지금 절정이거나 가장 가까운 것. 홈·캘린더 헤드라인에 씁니다. */
-    fun upcoming(today: LocalDate = LocalDate.now(), limit: Int = 3): List<SeasonHighlight> =
-        ALL.sortedWith(
+    fun upcoming(
+        today: LocalDate = LocalDate.now(),
+        limit: Int = 3,
+        from: List<SeasonHighlight> = ALL
+    ): List<SeasonHighlight> =
+        from.sortedWith(
             compareByDescending<SeasonHighlight> { it.isPeakNow(today) }
                 .thenBy { it.daysUntilPeak(today) }
         ).take(limit)

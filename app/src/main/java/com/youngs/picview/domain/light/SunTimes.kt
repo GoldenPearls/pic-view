@@ -1,16 +1,18 @@
 package com.youngs.picview.domain.light
 
+import com.youngs.picview.util.LatLng
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * 오늘 정읍의 태양 시각. 천문연 출몰시각 API 응답에서 만듭니다.
+ * 한 지역의 하루 태양 시각. [SunCalculator] 가 좌표와 날짜로 계산합니다.
  *
  * 이 앱이 일반 여행 앱과 갈리는 지점이 여기입니다.
  * 다른 앱은 "몇 시에 문 여나"만 알지만, 우리는 "몇 시에 빛이 좋은가"를 압니다.
  * 코스 순서, 스팟 추천, 포토스코어가 전부 이 값에서 나옵니다.
  *
- * 값이 없을 수 있습니다(API 실패). 그 경우 [hasData] 가 false 이고
+ * 값이 없을 수 있습니다(지역의 좌표를 아직 모를 때). 그 경우 [hasData] 가 false 이고
  * 시간대 판정은 시계 기준의 대략치로 폴백합니다.
  */
 data class SunTimes(
@@ -158,17 +160,15 @@ data class SunTimes(
         return SunEventGap(event, kotlin.math.abs(minutes), isBefore = minutes > 0)
     }
 
-    /** 일출·일몰 정보가 없을 때의 대략 판정. */
-    private fun fallbackPhase(time: LocalTime): LightPhase = when (time.hour) {
-        in 0..4 -> LightPhase.NIGHT
-        in 5..6 -> LightPhase.SUNRISE
-        in 7..10 -> LightPhase.MORNING
-        in 11..14 -> LightPhase.MIDDAY
-        in 15..17 -> LightPhase.AFTERNOON
-        in 18..19 -> LightPhase.SUNSET
-        in 20..20 -> LightPhase.BLUE_DUSK
-        else -> LightPhase.NIGHT
-    }
+    /**
+     * 지역의 좌표를 모르는 동안의 대략 판정. 한국 가운데의 해로 봅니다.
+     *
+     * 예전에는 시계만 보고 나눠서 한겨울 17:51 이 "오후"였습니다. 전국 어디서든
+     * 가운데와의 차이는 십여 분이라 구간 판정에는 충분합니다. 시각으로 보여
+     * 주기에는 부족해서 [sunrise]·[sunset] 은 비워 둡니다.
+     */
+    private fun fallbackPhase(time: LocalTime): LightPhase =
+        SunCalculator.at(KOREA_CENTER, LocalDate.now()).phaseAt(time)
 
     companion object {
         private const val MINUTES_PER_DAY = 24 * 60
@@ -196,27 +196,7 @@ data class SunTimes(
 
         val EMPTY = SunTimes(null, null, null)
 
-        /**
-         * 남중 시각. 이 API 만 HHMMSS 정수(123657 = 12:36:57)로 줍니다.
-         *
-         * 초는 버립니다. 남중은 "한낮 전후 90분" 을 가르는 데만 쓰여서
-         * 1초가 결과를 바꾸지 않습니다.
-         */
-        fun parseTransit(raw: Long?): LocalTime? {
-            val v = raw ?: return null
-            return runCatching {
-                LocalTime.of((v / 10000).toInt(), (v / 100 % 100).toInt())
-            }.getOrNull()
-        }
-
-        /** "0543" 형태 문자열을 파싱합니다. 형식이 어긋나면 null. */
-        fun parse(raw: String?): LocalTime? {
-            val t = raw?.trim().orEmpty()
-            if (t.length < 4) return null
-            return runCatching {
-                LocalTime.of(t.substring(0, 2).toInt(), t.substring(2, 4).toInt())
-            }.getOrNull()
-        }
+        private val KOREA_CENTER = LatLng(36.3, 127.8)
     }
 }
 

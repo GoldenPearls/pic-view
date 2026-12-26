@@ -18,6 +18,7 @@ import com.bumptech.glide.Glide
 import com.youngs.picview.BuildConfig
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.model.DetailItem
 import com.youngs.picview.data.model.ImageItem
@@ -111,6 +112,9 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentDetailBinding.bind(view)
+        // 날씨는 고른 지역의 것입니다. 다른 지역에서 찜한 곳을 열어도 알 수 있게 적습니다.
+        binding.tvLiveEyebrow.text =
+            getString(R.string.detail_live_weather, CurrentRegion.value.shortName)
 
         // 히어로 사진은 상태바 뒤까지 깔리는 게 맞지만, 그 위의 버튼은
         // 시계·배터리와 겹치면 안 됩니다. 마진으로 내립니다.

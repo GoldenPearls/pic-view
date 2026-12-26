@@ -1,6 +1,5 @@
 package com.youngs.picview.data.api
 
-import com.youngs.picview.data.model.AstroResponse
 import com.youngs.picview.data.model.WeatherResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
@@ -12,7 +11,7 @@ interface WeatherApiService {
      * 다만 base_date 와 기준 시각이 어긋나면 NO_DATA(03) 가 오므로
      * 호출부에서 두 값을 같은 시각에서 뽑아야 합니다.
      *
-     * serviceKey 는 세 API 모두 encoded 옵션 없이 통일합니다.
+     * serviceKey 는 모든 API 에서 encoded 옵션 없이 통일합니다.
      * (디코딩 키를 쓰고 Retrofit 이 인코딩하도록 맡기는 방식)
      */
     @GET("1360000/VilageFcstInfoService_2.0/getUltraSrtNcst")
@@ -23,8 +22,8 @@ interface WeatherApiService {
         @Query("dataType") dataType: String = "JSON",
         @Query("base_date") baseDate: String,
         @Query("base_time") baseTime: String,
-        @Query("nx") nx: String = "57",
-        @Query("ny") ny: String = "71"
+        @Query("nx") nx: Int,
+        @Query("ny") ny: Int
     ): WeatherResponse
 
     /**
@@ -47,16 +46,7 @@ interface WeatherApiService {
         @Query("dataType") dataType: String = "JSON",
         @Query("base_date") baseDate: String,
         @Query("base_time") baseTime: String = "0200",
-        @Query("nx") nx: String = "57",
-        @Query("ny") ny: String = "71"
+        @Query("nx") nx: Int,
+        @Query("ny") ny: Int
     ): WeatherResponse
-
-    @GET("B090041/openapi/service/RiseSetInfoService/getAreaRiseSetInfo")
-    suspend fun getAreaRiseSetInfo(
-        @Query("serviceKey") serviceKey: String, // encoded 옵션 제거
-        @Query("locdate") locdate: String,
-        @Query("location") location: String = "정읍", // 위치 기반 대신 지역명 사용
-        @Query("_type") type: String = "json"
-    ): AstroResponse
-
 }

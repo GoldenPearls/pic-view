@@ -1,5 +1,6 @@
 package com.youngs.picview.ui.calendar
 
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.applyTopSystemBarInset
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -41,6 +42,9 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
 
     private val mainViewModel: MainViewModel by activityViewModels()
 
+    /** 고른 지역의 절정 시기. 정리한 것이 없으면 빈 목록입니다. */
+    private val highlights = SeasonHighlights.forRegion(CurrentRegion.value)
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentCalendarBinding.bind(view)
@@ -48,12 +52,26 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         applyTopInset()
         binding.btnCalendarBack.setOnClickListener { parentFragmentManager.popBackStack() }
 
+        val regionName = CurrentRegion.value.shortName
+        binding.tvCalendarTitle.text = getString(R.string.calendar_title, regionName)
+        setupStats()
+
+        if (highlights.isEmpty()) {
+            listOf(
+                binding.cardCalendarNow, binding.chipsSeason, binding.cardCalendarMonth,
+                binding.tvNowGo, binding.rvCalendar, binding.tvCalendarDisclaimer
+            ).forEach { it.isVisible = false }
+            binding.tvCalendarNoSeason.isVisible = true
+            binding.tvCalendarNoSeason.text = getString(R.string.calendar_no_season, regionName)
+            return
+        }
+
         val adapter = HighlightAdapter { openSpot(it) }
         binding.rvCalendar.adapter = adapter
 
         binding.chipsSeason.setOnCheckedStateChangeListener { _, checked ->
             val season = seasonOf(checked.firstOrNull()) ?: return@setOnCheckedStateChangeListener
-            adapter.submitList(SeasonHighlights.of(season))
+            adapter.submitList(SeasonHighlights.of(season, highlights))
             // 계절을 바꾸면 히어로와 달력도 그 계절로 옮깁니다. 가을을 눌렀는데
             // 달력이 1월에 머물면 점이 하나도 안 보입니다.
             shownMonth = season.monthToShow(YearMonth.now())
@@ -73,12 +91,10 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         // 지난 일정표가 됩니다.
         val now = firstSeasonWithSomethingLeft()
         binding.chipsSeason.check(chipOf(now))
-        adapter.submitList(SeasonHighlights.of(now))
+        adapter.submitList(SeasonHighlights.of(now, highlights))
         renderMonth()
         renderHeadline(now)
         binding.tvNowGo.text = "${now.emoji} " + getString(R.string.calendar_now_go)
-
-        setupStats()
     }
 
     // ─────────────────────── 오늘의 지표 ───────────────────────
@@ -146,7 +162,7 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
 
         val marked = mutableSetOf<Int>()
         val recommended = mutableSetOf<Int>()
-        SeasonHighlights.ALL.forEach { highlight ->
+        highlights.forEach { highlight ->
             for (day in 1..shownMonth.lengthOfMonth()) {
                 val date = shownMonth.atDay(day)
                 when {
@@ -192,7 +208,7 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
         val start = order.indexOf(Season.now())
         repeat(order.size) { step ->
             val season = order[(start + step) % order.size]
-            val soonest = SeasonHighlights.of(season)
+            val soonest = SeasonHighlights.of(season, highlights)
                 .minOfOrNull { it.daysUntilPeak(today) } ?: return@repeat
             // 반 년보다 멀면 "다음"이 아니라 "지난"입니다.
             if (soonest <= DAYS_AHEAD_LIMIT) return season
@@ -202,7 +218,7 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
 
     private fun renderHeadline(season: Season) {
         val today = LocalDate.now()
-        val candidates = SeasonHighlights.of(season)
+        val candidates = SeasonHighlights.of(season, highlights)
         val next = candidates.firstOrNull { it.isPeakNow(today) }
             ?: candidates.minByOrNull { it.daysUntilPeak(today) }
             ?: return
@@ -218,8 +234,8 @@ class CalendarFragment : Fragment(R.layout.fragment_calendar) {
      */
     private fun onDaySelected(date: LocalDate) {
         binding.viewMonthGrid.selectedDay = date.dayOfMonth
-        val highlight = SeasonHighlights.ALL.firstOrNull { inPeak(it, date) }
-            ?: SeasonHighlights.ALL.minByOrNull { it.daysUntilPeak(date) }
+        val highlight = highlights.firstOrNull { inPeak(it, date) }
+            ?: highlights.minByOrNull { it.daysUntilPeak(date) }
             ?: return
         renderHeadlineFor(highlight, date)
     }

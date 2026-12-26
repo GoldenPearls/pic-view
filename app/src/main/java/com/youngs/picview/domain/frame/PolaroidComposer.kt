@@ -136,7 +136,7 @@ object PolaroidComposer {
 
         canvas.drawText(dateText, textLeft, captionTop + 132f, datePaint)
         canvas.drawText(
-            "전라북도 정읍시 · ${theme.tagline}",
+            theme.tagline,
             textLeft, captionTop + 178f, captionPaint
         )
 

@@ -1,6 +1,5 @@
 package com.youngs.picview.domain.score
 
-import com.youngs.picview.domain.season.SeasonHighlights
 import com.youngs.picview.domain.spot.Facing
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.model.SpotScoreContext
@@ -133,13 +132,13 @@ object PhotoScoreEngine {
      * 계절 적합 — 이 장소의 피사체가 지금 절정인가.
      *
      * 내장산 단풍을 한여름에 가면 사진은 평범합니다. 절정기 정보는
-     * [SeasonHighlights] 에 있는데 점수 엔진이 쓰지 않고 있었습니다.
+     * SeasonHighlights 에 있는데 점수 엔진이 쓰지 않고 있었습니다.
      */
     private fun seasonFactor(c: SpotScoreContext): ScoreFactor {
         // 내장산처럼 신록·계곡·단풍·설경 넷이 같은 이름을 쓰는 곳은 **가장
         // 가까운 절정**으로 봅니다. 목록 첫 항목(신록)만 보면 11월의 내장산이
         // "연둣빛 계곡은 철이 아니에요"로 깎입니다.
-        val highlight = SeasonHighlights.ALL
+        val highlight = c.seasonHighlights
             .filter { c.spot.title.contains(it.spotKeyword) }
             .minByOrNull { it.daysUntilPeak() } ?: return ScoreFactor(
             FactorKind.SEASON, 9.0, 0.0, 18.0, "계절을 크게 타지 않는 곳이에요"
@@ -159,6 +158,7 @@ object PhotoScoreEngine {
     private fun weatherFactor(c: SpotScoreContext): ScoreFactor {
         val type = c.spot.contentTypeId
         val (score, reason) = when {
+            c.isRaining == null -> 0.0 to "날씨 정보를 받지 못했어요"
             !c.isRaining -> 8.0 to "비 없이 맑아요"
             type == "14" || type == "39" -> 10.0 to "비가 오지만 실내라 오히려 유리해요"
             type == "12" -> -18.0 to "비가 와서 야외 촬영에 불리해요"
@@ -175,6 +175,7 @@ object PhotoScoreEngine {
      */
     private fun comfortFactor(c: SpotScoreContext): ScoreFactor {
         val (score, reason) = when (c.currentTemp) {
+            null -> 2.0 to "기온 정보를 받지 못했어요"
             in 15.0..25.0 -> 6.0 to "빛을 기다리기 좋은 기온이에요"
             in 8.0..30.0 -> 3.0 to "조금 덥거나 쌀쌀해요"
             else -> 0.0 to "오래 서 있기 힘든 기온이에요"

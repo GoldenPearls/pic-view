@@ -307,11 +307,12 @@
                             android:orientation="vertical">
 
                             <TextView
+                                android:id="@+id/tv_live_eyebrow"
                                 style="@style/Text.Caption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:letterSpacing="0.12"
-                                android:text="@string/detail_live_weather"
+                                tools:text="LIVE WEATHER · 정읍"
                                 android:textColor="@color/live_weather_eyebrow"
                                 android:textSize="10sp" />
 

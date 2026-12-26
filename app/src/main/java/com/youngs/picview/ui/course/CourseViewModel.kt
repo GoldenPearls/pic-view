@@ -5,17 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.youngs.picview.BuildConfig
-import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.repository.CourseRepository
 import com.youngs.picview.domain.course.CoursePlanner
 import com.youngs.picview.domain.course.CourseRequest
 import com.youngs.picview.domain.course.Narrators
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.TemplateNarrator
+import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.ui.model.SpotItem
-import com.youngs.picview.util.retryOrNull
+import com.youngs.picview.util.LatLng
 import kotlinx.coroutines.launch
 
 /** 코스 저장 진행 상태. */
@@ -102,6 +101,11 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val _pickedIds = MutableLiveData<Set<String>>(emptySet())
     val pickedIds: LiveData<Set<String>> = _pickedIds
+
+    /** 다른 지역에서 담은 곳은 새 지역의 코스에 섞지 않습니다. */
+    fun clearForNewRegion() {
+        _pickedIds.value = emptySet()
+    }
 
     val pickedCount: Int get() = _pickedIds.value?.size ?: 0
 
@@ -264,11 +268,11 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
      * 그때마다 입력 화면으로 되돌아가 동행·체류·이동·목적을 다시 고르게
      * 하면 아무도 고치지 않습니다. 나머지 조건은 그대로 두고 둘만 바꿉니다.
      *
-     * 고른 날짜의 일출·일몰을 새로 받아오는 것이 핵심입니다. 오늘 값을
+     * 고른 날짜의 일출·일몰을 새로 계산하는 것이 핵심입니다. 오늘 값을
      * 그대로 쓰면 몇 주 뒤 코스의 골든아워 슬롯이 통째로 어긋납니다
      * (정읍 일몰은 8월 19:34, 12월 17:25).
      *
-     * @param fallbackSun 천문 조회가 실패했을 때 쓸 값(대개 오늘 것).
+     * @param fallbackSun 장소의 좌표를 몰라 계산하지 못할 때 쓸 값(대개 오늘 것).
      */
     fun reschedule(
         date: java.time.LocalDate,
@@ -282,7 +286,7 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         _rescheduling.value = true
 
         viewModelScope.launch {
-            val sun = sunTimesFor(date) ?: fallbackSun
+            val sun = sunTimesFor(spots, date) ?: fallbackSun
 
             // 체류 시간(끝 - 시작)은 유지한 채 시작만 옮깁니다.
             // 자정을 넘기면 LocalTime 이 되감기므로 23:30 에서 끊습니다.
@@ -296,25 +300,14 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * 그 날짜의 일출·일몰. 오늘이면 호출자가 이미 들고 있으므로 null 을 줍니다.
-     * 실패해도 null 로 돌아가 호출자가 가진 값으로 이어 갑니다.
+     * 그 날짜, 그 코스가 있는 곳의 일출·일몰.
+     *
+     * 고른 지역이 아니라 첫 정거장의 좌표로 계산합니다. 다른 지역에서 저장한
+     * 코스를 다시 짤 때도 해가 맞아야 합니다. 좌표가 없으면 null 입니다.
      */
-    private suspend fun sunTimesFor(date: java.time.LocalDate): SunTimes? {
-        if (date == java.time.LocalDate.now()) return null
-
-        val locdate = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-        val astro = retryOrNull("ASTRO_DATE") {
-            RetrofitClient.weatherApiService.getAreaRiseSetInfo(
-                BuildConfig.TOUR_API_KEY, locdate
-            )
-        }?.response?.body?.items?.item ?: return null
-
-        return SunTimes(
-            sunrise = SunTimes.parse(astro.sunrise),
-            sunset = SunTimes.parse(astro.sunset),
-            meridian = SunTimes.parse(astro.meridian)
-        )
-    }
+    private fun sunTimesFor(spots: List<SpotItem>, date: java.time.LocalDate): SunTimes? =
+        spots.firstNotNullOfOrNull { LatLng.parseOrNull(it.mapy, it.mapx) }
+            ?.let { SunCalculator.at(it, date) }
 
     /**
      * 지금 코스를 저장합니다.

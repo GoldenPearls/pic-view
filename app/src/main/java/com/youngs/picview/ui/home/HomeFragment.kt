@@ -1,5 +1,6 @@
 package com.youngs.picview.ui.home
 
+import com.youngs.picview.ui.region.bindRegionTitle
 import com.youngs.picview.util.applyTopSystemBarInset
 import android.os.Bundle
 import android.text.Spannable
@@ -65,6 +66,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
         _binding = FragmentHomeBinding.bind(view)
 
         applyTopInset()
+        binding.tvHomeBrand.bindRegionTitle(this)
         renderDate()
         setupActions()
         setupBestSpots()
@@ -167,7 +169,10 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
         val next = sun.nextGolden(now)
         if (next == null) {
             binding.tvLightNext.isVisible = false
-            binding.tvNextGolden.text = getString(R.string.course_sun_unknown)
+            binding.tvNextGolden.text = getString(
+                if (viewModel.isLoading.value == true) R.string.home_sun_loading
+                else R.string.course_sun_unknown
+            )
             return
         }
 
@@ -302,6 +307,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
 
         viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
             binding.progressHome.isVisible = loading
+            renderLight()
         }
 
         viewModel.goldenHourData.observe(viewLifecycleOwner) { renderLight() }

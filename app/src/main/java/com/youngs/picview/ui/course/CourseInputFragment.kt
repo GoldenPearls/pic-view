@@ -21,10 +21,8 @@ import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.youngs.picview.BuildConfig
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
-import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.local.SavedCourseWithStops
 import com.youngs.picview.data.repository.CourseRepository
 import com.youngs.picview.data.repository.arriveTime
@@ -40,13 +38,15 @@ import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.Subject
 import com.youngs.picview.domain.course.TemplateNarrator
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.TravelMode
+import com.youngs.picview.ui.region.bindRegionTitle
 import com.youngs.picview.util.applyTopSystemBarInset
-import com.youngs.picview.util.retryOrNull
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -105,6 +105,7 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         _binding = FragmentCourseInputBinding.bind(view)
 
         binding.scrollCourseInput.applyTopSystemBarInset()
+        binding.tvCourseBrand.bindRegionTitle(this)
 
         setupPreviewList()
         setupSavedCourses()
@@ -137,6 +138,13 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             resetPreview()
         }
         mainViewModel.spotData.observe(viewLifecycleOwner) { resetPreview() }
+
+        // 지역이 바뀌면 제목과, 골라 둔 날짜의 해도 그 지역 것으로 바꿉니다.
+        CurrentRegion.live.observe(viewLifecycleOwner) { region ->
+            binding.tvHeroEyebrow.text =
+                getString(R.string.course_hero_eyebrow, region.shortName)
+            loadSunTimesFor(tripDate)
+        }
     }
 
     // ─────────────────────── 저장한 코스 ───────────────────────
@@ -216,7 +224,7 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     }
 
     /**
-     * 고른 날짜의 일출·일몰을 받아옵니다.
+     * 고른 지역·날짜의 일출·일몰을 계산합니다.
      *
      * 오늘 값을 그대로 쓰면 안 됩니다. 정읍의 일몰은 8월 19:34, 12월 17:25 로
      * 두 시간 넘게 차이가 나서, 몇 주 뒤 코스를 오늘 기준으로 짜면 골든아워
@@ -230,23 +238,9 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             return
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            val locdate = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-            val astro = retryOrNull("ASTRO_DATE") {
-                RetrofitClient.weatherApiService.getAreaRiseSetInfo(
-                    BuildConfig.TOUR_API_KEY, locdate
-                )
-            }?.response?.body?.items?.item
-
-            dateSunTimes = SunTimes(
-                sunrise = SunTimes.parse(astro?.sunrise),
-                sunset = SunTimes.parse(astro?.sunset),
-                meridian = SunTimes.parse(astro?.meridian)
-            )
-            _binding ?: return@launch
-            renderTimeline()
-            resetPreview()
-        }
+        dateSunTimes = CurrentRegion.value.center?.let { SunCalculator.at(it, date) }
+        renderTimeline()
+        resetPreview()
     }
 
     /** 오늘이 아닌 날짜를 골랐을 때의 일출·일몰. 오늘이면 null 입니다. */

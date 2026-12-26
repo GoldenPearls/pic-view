@@ -203,7 +203,8 @@ private class PickAdapter(
             tvPickSignal.text = if (coords == null) {
                 signal
             } else {
-                "$signal · " + UserLocation.travelLine(context, coords)
+                listOf(signal, UserLocation.travelLine(context, coords))
+                    .filter { it.isNotBlank() }.joinToString(" · ")
             }
 
             tvPickFavorite.isVisible = row.favorite

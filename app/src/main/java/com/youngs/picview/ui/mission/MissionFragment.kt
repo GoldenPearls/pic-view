@@ -15,6 +15,7 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import com.google.android.material.chip.Chip
 import com.youngs.picview.R
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.data.repository.DiaryRepository
 import com.youngs.picview.databinding.FragmentMissionBinding
 import com.youngs.picview.domain.mission.MissionProgress
@@ -92,7 +93,7 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
      */
     private fun renderSummary(list: List<MissionProgress>) {
         val scenes = list.sumOf { it.current }
-        val total = Missions.totalScenes
+        val total = list.sumOf { it.target }
         binding.tvMissionSummary.text = getString(R.string.mission_scene_count, scenes, total)
 
         val percent = if (total == 0) 0 else scenes * 100 / total
@@ -268,7 +269,7 @@ class MissionViewModel(app: Application) : AndroidViewModel(app) {
     private val days = repository.observeDays().asLiveData()
 
     val progress: LiveData<List<MissionProgress>> =
-        days.map { list -> Missions.progress(list.flatMap { it.visits }) }
+        days.map { list -> Missions.progress(list.flatMap { it.visits }, CurrentRegion.value) }
 
     /** 서로 다른 촬영지 수. 미션과 달리 사진이 없어도 셉니다(다녀온 것은 사실). */
     val placeCount: LiveData<Int> =
