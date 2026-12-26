@@ -206,7 +206,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/course_stat_places"
                                 android:textColor="#99FFFFFF"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -229,7 +229,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/course_stat_duration"
                                 android:textColor="#99FFFFFF"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -252,7 +252,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/course_stat_distance"
                                 android:textColor="#99FFFFFF"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>

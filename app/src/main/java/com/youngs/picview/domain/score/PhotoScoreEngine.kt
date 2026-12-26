@@ -169,7 +169,7 @@ object PhotoScoreEngine {
             c.isRaining == null -> 0.0 to "날씨 정보를 받지 못했어요"
             c.isSnowing && (type == "14" || type == "39") -> 6.0 to "눈이 와도 실내라 편하게 담을 수 있어요"
             c.isSnowing -> 9.0 to "눈이 내려 설경을 담기 좋아요. 길은 미끄러우니 조심하세요"
-            !c.isRaining -> 8.0 to "비 없이 맑아요"
+            !c.isRaining -> 8.0 to "비 걱정이 없어요"
             type == "14" || type == "39" -> 10.0 to "비가 오지만 실내라 오히려 유리해요"
             type == "12" -> -18.0 to "비가 와서 야외 촬영에 불리해요"
             else -> -10.0 to "비가 와서 촬영이 어려워요"

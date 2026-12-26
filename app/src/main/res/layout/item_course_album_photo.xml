@@ -43,7 +43,7 @@
             android:paddingTop="@dimen/space_m"
             android:paddingBottom="4dp"
             android:textColor="@color/white"
-            android:textSize="10sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="bold"
             tools:text="내장산국립공원" />
     </com.google.android.material.card.MaterialCardView>

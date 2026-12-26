@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:letterSpacing="0.08"
             android:textColor="@color/text_tertiary"
-            android:textSize="10sp"
+            android:textSize="@dimen/text_caption"
             tools:text="14 COMPOSITIONS" />
     </LinearLayout>
 
@@ -109,7 +109,7 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.12"
                         android:textColor="@color/maple_600"
-                        android:textSize="10sp"
+                        android:textSize="@dimen/text_caption"
                         tools:text="TODAY'S SHOT · 일몰" />
 
                     <TextView
@@ -212,7 +212,7 @@
                                 android:layout_height="wrap_content"
                                 android:letterSpacing="0.2"
                                 android:textColor="#CCFFFFFF"
-                                android:textSize="10sp"
+                                android:textSize="@dimen/text_caption"
                                 tools:text="REFLECTION" />
 
                             <TextView
@@ -302,7 +302,7 @@
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.24"
                             android:textColor="#CCFFFFFF"
-                            android:textSize="10sp"
+                            android:textSize="@dimen/text_caption"
                             tools:text="REFLECTION" />
 
                         <TextView
@@ -370,7 +370,7 @@
                         android:letterSpacing="0.12"
                         android:text="@string/siseon_compare_eyebrow"
                         android:textColor="@color/maple_600"
-                        android:textSize="10sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         style="@style/Text.SectionTitle"
@@ -546,7 +546,7 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.12"
                         android:textColor="@color/live_weather_eyebrow"
-                        android:textSize="10sp"
+                        android:textSize="@dimen/text_caption"
                         tools:text="SURFACE SIGNAL" />
 
                     <TextView

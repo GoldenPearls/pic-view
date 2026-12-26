@@ -33,7 +33,7 @@
     <string name="tour_home_date_body">오늘 날짜를 누르면 사계절 촬영 캘린더가 열려요. 단풍·구절초 같은 피사체의 절정 시기와 D-day를 볼 수 있어요.</string>
     <string name="tour_home_quick_title">빠른 이동</string>
     <string name="tour_home_quick_body">출사 코스 · 지도 · 캘린더 · 미션으로 바로 가는 네 칸이에요. 지도는 촬영지 위치를, 미션은 스탬프와 배지를 보여줘요.</string>
-    <string name="tour_home_best_title">지금 가면 좋은 곳</string>
+    <string name="tour_home_best_title">오늘 갈 만한 곳</string>
     <string name="tour_home_best_body">빛과 날씨로 점수를 매겨 지금 사진이 잘 나오는 촬영지를 순서대로 보여줘요. 장소를 누르면 촬영 방향과 좋은 시간을 알려주는 상세로 가요.</string>
     <string name="tour_home_guide_title">시선 가이드</string>
     <string name="tour_home_guide_body">카메라 위에 구도선과 포즈 예시를 겹쳐 보여주는 촬영 도우미예요. 찍은 사진은 바로 기록에 남아요.</string>
@@ -233,53 +233,31 @@
     <string name="course_stat_places">촬영지</string>
     <string name="course_stat_duration">소요 시간</string>
     <string name="course_stat_distance">이동 거리</string>
-    <string name="course_sun_unknown">🌅 일출·일몰 정보를 불러오지 못했어요</string>
+    <string name="course_sun_unknown">일출·일몰 정보를 불러오지 못했어요</string>
     <string name="course_next_golden">다음 골든아워까지 %1$d시간 %2$d분</string>
-    <string name="course_golden_now">지금 골든아워예요 · 바로 나가보세요</string>
 
     <!-- 홈 -->
-    <string name="home_now_is">지금은</string>
-    <string name="home_day_light">오늘의 빛 흐름</string>
-    <string name="home_eyebrow_report">CURRENT LIGHT REPORT</string>
-    <string name="home_eyebrow_flow">LIGHT FLOW</string>
+    <string name="home_day_light">오늘의 빛</string>
     <!-- "지금 20:20" · "일몰 후 58분" 처럼 지금이 하루의 어디쯤인지 -->
-    <string name="home_now_at">지금 %1$s</string>
-    <string name="home_gap_before_sunrise">일출까지 %1$s</string>
-    <string name="home_gap_after_sunrise">일출 후 %1$s</string>
-    <string name="home_gap_before_sunset">일몰까지 %1$s</string>
-    <string name="home_gap_after_sunset">일몰 후 %1$s</string>
     <string name="home_is_now">지금은 %1$s%2$s.</string>
     <string name="home_copula_batchim">이에요</string>
     <string name="home_copula_plain">예요</string>
-    <string name="home_subject_line">%1$s을 담기 좋은 시간입니다.</string>
     <!-- 다음 출사 적기 -->
-    <string name="home_next_shoot">다음 출사 적기는 %1$s %2$s, %3$s</string>
     <string name="home_next_today">오늘</string>
     <string name="home_next_tomorrow">내일</string>
-    <string name="home_next_tail_sunrise">첫 푸른빛부터 시작돼요.</string>
-    <string name="home_next_tail_sunset">붉은 빛이 내려앉기 시작해요.</string>
-    <string name="home_until_shoot">⏱ 다음 촬영 적기까지 %1$s</string>
     <string name="home_duration_hm">%1$d시간 %2$d분</string>
     <string name="home_duration_m">%1$d분</string>
-    <string name="home_next_golden">🌇 골든아워까지 %1$d시간 %2$d분</string>
-    <string name="home_golden_tomorrow">🌅 내일 일출을 기다려보세요</string>
-    <string name="home_make_course">오늘의 출사 코스 만들기</string>
     <string name="home_open_map">지도</string>
-    <string name="home_open_explore">촬영지 전체</string>
-    <string name="home_best_now">지금 가면 좋은 곳</string>
 
     <!-- 탐색 — 빛이 맞는 출사 (시안 LIGHT MATCH 탐색 화면) -->
-    <string name="explore_title">어디서 어떤 장면을\n찍을까요?</string>
-    <string name="explore_sub">오늘의 빛에 맞춰 추천하는 장소</string>
-    <string name="explore_light_line">지금은 %1$s · %2$s</string>
+    <string name="explore_title">%1$s에서 찍을 곳</string>
     <string name="explore_search_hint">장소 이름이나 주소로 찾기</string>
     <string name="cd_search_clear">검색어 지우기</string>
     <string name="explore_search_empty_title">‘%1$s’에 맞는 촬영지가 없어요</string>
     <string name="explore_search_empty_desc">이름이나 주소를 다르게 적어 보세요</string>
     <string name="sort_reco">추천순</string>
-    <string name="sort_dist">거리순</string>
+    <string name="sort_dist">가까운 순</string>
     <string name="sort_light">빛 좋은 시간순</string>
-    <string name="map_expand">지도 확대</string>
     <string name="cd_category_filter">카테고리 필터</string>
     <!-- 카드 하단 한 줄. 자동차 아이콘이 앞에 붙으므로 이모지를 뺐습니다. -->
     <!--
@@ -305,7 +283,6 @@
     <string name="diary_feeling_calm">≈ 평온해요</string>
     <string name="diary_feeling_full">✦ 충만해요</string>
     <string name="diary_feeling_flutter">❀ 설레어요</string>
-    <string name="home_best_eyebrow">NEXT PHOTO · LIGHT MATCH</string>
     <string name="home_spot_time_today">오늘 %1$s</string>
     <string name="home_spot_time_tomorrow">내일 %1$s</string>
     <!--
@@ -313,8 +290,6 @@
         예전에는 "출사 계획에 담기"가 1곳짜리 코스를 만들어 코스 목록에
         넣었고, 담은 곳들이 모여 한 계획이 되는 게 아니라 따로 놀았습니다.
     -->
-    <string name="home_spot_plan_add">담아 두기</string>
-    <string name="home_spot_plan_saved">찜한 곳</string>
     <string name="bookmark_added">찜했어요 · 코스 탭에서 골라 코스를 짤 수 있어요</string>
     <string name="bookmark_removed">찜을 풀었어요</string>
     <string name="bookmark_already">이미 찜한 곳이에요 · 코스 탭에서 골라 코스를 짤 수 있어요</string>
@@ -322,11 +297,8 @@
     <string name="bookmark_saved_label">담았음</string>
 
     <!-- 홈 → 시선 가이드 진입 배너 -->
-    <string name="home_guide_eyebrow">SISEON · GUIDE</string>
-    <string name="home_guide_title">구도별 촬영 가이드를\n시선 가이드에서 확인해보세요.</string>
-    <string name="home_guide_highlight">시선 가이드</string>
-    <string name="home_guide_sub">반사·실루엣·대칭·리딩라인까지 오늘의 빛에 맞는 촬영 방법을 자세히 안내합니다.</string>
-    <string name="home_guide_open">시선 가이드 열기</string>
+    <string name="home_guide_title">시선 가이드</string>
+    <string name="home_guide_sub">오늘의 빛에 맞는 구도 열 가지</string>
 
     <!-- 시선 가이드 화면 -->
     <string name="siseon_eyebrow">촬영 전에 한 번만 확인하세요</string>
@@ -356,31 +328,23 @@
     <string name="cd_mission_step_example">미션 참고 사진</string>
     <string name="cd_mission_listen">미션 음성으로 듣기</string>
     <!-- 버튼 글자. 아이콘만 두면 무엇을 읽어 주는지 알 수 없습니다. -->
-    <string name="home_see_all">전체보기 →</string>
+    <string name="home_see_all">전체 보기</string>
     <string name="home_score_format">★ %1$d</string>
     <string name="home_best_phase_format">%1$s에 좋아요</string>
     <!-- 초단기실황은 한 시점의 관측값이라 "오늘"이 아니라 "현재" 입니다. -->
-    <string name="home_stat_temp">현재 기온</string>
-    <string name="home_stat_feels">체감온도</string>
-    <string name="home_stat_humidity">습도</string>
     <string name="home_weather_hotter">습도가 높아 실제보다 %1$d℃ 더 덥게 느껴져요</string>
     <string name="home_weather_colder">바람이 있어 실제보다 %1$d℃ 더 춥게 느껴져요</string>
     <string name="home_weather_same">체감이 기온과 비슷해요</string>
-    <string name="home_temp_icon">🌡</string>
     <!-- 체감·습도는 기온과 같은 관측(초단기실황)에서 옵니다. -->
-    <string name="home_feels_like">체감 %1$d℃</string>
     <string name="home_humidity">습도 %1$d%%</string>
 
     <!-- 상세 : 촬영 정보 · 오디오 가이드 -->
-    <string name="detail_shooting_info">촬영 정보</string>
-    <string name="detail_best_time_format">%1$s · %2$s</string>
     <string name="detail_audio_play">오디오 가이드 듣기</string>
     <string name="detail_audio_stop">재생 멈추기</string>
     <string name="detail_audio_unavailable">이 기기에서는 음성 안내를 쓸 수 없어요</string>
     <string name="detail_audio_speed">재생 속도 %1$s×</string>
-    <string name="detail_score_reason">이 점수가 나온 이유</string>
-    <string name="detail_score_expand">자세히 ▾</string>
-    <string name="detail_score_collapse">접기 ▴</string>
+    <string name="detail_score_expand">자세히</string>
+    <string name="detail_score_collapse">접기</string>
     <string name="detail_factor_value">%1$s / %2$s</string>
 
     <!-- MY 탭 -->
@@ -523,7 +487,6 @@
     <string name="diary_regenerate">다시 만들기</string>
     <string name="diary_share">공유</string>
     <string name="diary_share_tag">#정읍시선 #출사</string>
-    <string name="detail_checkin">다녀왔어요</string>
     <!-- "다녀왔어요"는 앱 카메라로 찍은 기록이 있을 때만 채워집니다. -->
     <string name="detail_checkin_not_yet">아직 안 다녀왔어요 · 찍으면 저절로 기록돼요</string>
     <string name="detail_checkin_visited">다녀왔어요 · %1$s 촬영</string>
@@ -582,8 +545,8 @@
     <string name="calendar_disclaimer">절정 시기는 그해 기후에 따라 며칠씩 달라질 수 있어요. 평년 기준으로 안내합니다.</string>
 
     <!-- 포토스코어 항목 -->
-    <string name="factor_light">빛 조건</string>
-    <string name="factor_weather">날씨 적합도</string>
+    <string name="factor_light">빛</string>
+    <string name="factor_weather">날씨</string>
     <string name="factor_access">접근성</string>
 
     <!-- 구도 가이드 이름 -->
@@ -668,7 +631,6 @@
 
     <!-- 상세 -->
     <string name="detail_section_info">장소 정보</string>
-    <string name="detail_photo_score">포토스코어</string>
     <string name="action_shoot">촬영하기</string>
     <string name="action_navigate">길찾기</string>
     <string name="cd_back">뒤로가기</string>
@@ -732,10 +694,10 @@
     <string name="diary_photo_open_failed">사진을 열 수 있는 앱이 없어요</string>
     <string name="stamp_book">스탬프북</string>
     <string name="stamp_count_format">%1$d개 중 %2$d개를 모았어요</string>
-    <string name="factor_subject">소재 폭</string>
+    <string name="factor_subject">소재</string>
     <string name="factor_facing">방위</string>
     <string name="factor_season">계절</string>
-    <string name="factor_comfort">머무는 여건</string>
+    <string name="factor_comfort">여건</string>
     <string name="home_qa_calendar">캘린더</string>
     <string name="home_qa_mission">미션</string>
     <string name="home_qa_course">출사 코스</string>
@@ -774,10 +736,6 @@
       넣으면 안드로이드가 공백 하나로 합쳐 버려, 타일 폭에 맞춰 아무 데서나
       줄이 나뉩니다.
     -->
-    <string name="home_qa_course_desc">해의 위치에 맞춘\n출사 동선 시간표</string>
-    <string name="home_qa_map_desc">촬영 목적별 마커로\n촬영지 위치를 한눈에</string>
-    <string name="home_qa_calendar_desc">피사체 절정 시기와\n사계절 촬영 D-day</string>
-    <string name="home_qa_mission_desc">출사 미션 참여하고\n스탬프·배지 획득</string>
     <string name="detail_visit_info">방문 정보</string>
     <string name="detail_visit_fee">입장료</string>
     <string name="detail_visit_parking">주차</string>
@@ -802,32 +760,18 @@
     <string name="mission_filter_empty">이 갈래에는 아직 미션이 없어요</string>
     <string name="mission_check">\u2713</string>
 
-    <string name="detail_no_weather">관측 없음</string>
     <string name="detail_missions_here">이 장소에서 바로 할 수 있어요</string>
     <string name="detail_missions_more">전체 미션 \u203A</string>
-    <string name="detail_live_weather">LIVE WEATHER · %1$s</string>
-    <string name="detail_sky_humidity">%1$s · %2$d%%</string>
-    <string name="detail_live_note">체감 %1$d\u2103 · %2$s</string>
-    <string name="detail_live_note_plain">%1$s</string>
-    <string name="detail_window_title">오늘의 %1$s</string>
-    <string name="detail_window_next">다음 추천 구간은 %1$s %2$s–%3$s 이에요</string>
-    <string name="detail_shoot_eyebrow">TODAY’S LIGHT WINDOW</string>
-    <string name="detail_shoot_window">오늘의 촬영 적기</string>
-    <string name="detail_fact_time">추천 촬영 시간</string>
-    <string name="detail_fact_facing">추천 방향</string>
-    <string name="detail_light_sub">%1$s · %2$s</string>
+    <string name="detail_live_weather">지금 %1$s 날씨</string>
+    <string name="detail_fact_time">좋은 시간</string>
+    <string name="detail_fact_facing">방향</string>
     <string name="detail_window_range">%1$s–%2$s</string>
     <string name="detail_now_at">현재 %1$s</string>
-    <string name="detail_window_today">오늘 %1$s–%2$s · %3$s</string>
-    <string name="detail_window_tomorrow">내일 %1$s–%2$s · %3$s</string>
-    <string name="detail_window_morning">아침 황금시간</string>
-    <string name="detail_window_evening">저녁 황금시간</string>
-    <string name="detail_light_line">일몰 %1$s · %2$s · %3$s</string>
-    <string name="detail_save_plan">출사 일정 저장</string>
+    <string name="detail_save_plan">일정 저장</string>
     <string name="detail_plan_saved">출사 일정을 저장했어요</string>
     <string name="detail_plan_failed">저장하지 못했어요</string>
     <!-- 점수는 게이지 안에 숫자로 들어가므로 제목에서 뺐습니다. -->
-    <string name="detail_score_title">오늘의 출사 적합도</string>
+    <string name="detail_score_title">오늘 여기는 %1$d점</string>
     <string name="detail_score_unit">점</string>
 
     <!-- 상세 개편(시안) — 호 라벨 -->
@@ -853,13 +797,9 @@
     <string name="cd_share">공유하기</string>
     <string name="detail_favorited">찜한 촬영지에 담았어요</string>
     <string name="detail_unfavorited">찜을 해제했어요</string>
-    <string name="detail_share_text">%1$s\n%2$s\n추천 촬영 %3$s · 정읍 시선</string>
-    <string name="detail_feels_short">체감 %1$d℃</string>
-    <string name="detail_humidity_short">💧 습도 %1$d%%</string>
+    <string name="detail_share_text">%1$s\n%2$s\n추천 촬영 %3$s · 시선</string>
 
     <!-- 상세 개편(시안) — 추천 촬영 대상 -->
-    <string name="detail_fact_subject">추천 촬영 대상</string>
-    <string name="detail_facing_light">%1$s 빛</string>
 
     <!-- 상세 개편(시안) — 구도·방향·인물 탭 -->
     <string name="detail_tab_composition">구도</string>
@@ -894,8 +834,8 @@
     <string name="guide_people_3_desc">인물에 자연광이 감싸도록 해를 등지게 하세요</string>
     <string name="action_shoot_start">촬영 시작</string>
     <string name="my_replay_onboarding">앱 사용법 다시 보기</string>
-    <string name="detail_info_expand">더 알아보기 ▾</string>
-    <string name="detail_info_collapse">접기 ▴</string>
+    <string name="detail_info_expand">더 알아보기</string>
+    <string name="detail_info_collapse">접기</string>
 
     <string name="palette_title">색감 필터</string>
     <string name="frame_color">색감</string>
@@ -933,4 +873,29 @@
     <string name="calendar_no_season">%1$s의 계절별 절정 시기는 아직 정리하지 않았어요. 오늘의 촬영 지수와 일출은 이 지역 값이에요.</string>
     <string name="my_today_place_loading">추천 촬영지를 찾는 중</string>
     <string name="senior_korea_travel_info">관광통역안내전화</string>
+
+    <!-- ── 홈·탐색·상세 개편 (전국판 3단계) ── -->
+    <string name="home_date_format" translatable="false">M월 d일 E</string>
+    <string name="home_hero_label">오늘 갈 만한 곳</string>
+    <string name="home_hero_loading">오늘 갈 만한 곳을 고르고 있어요</string>
+    <string name="home_hero_failed">촬영지를 불러오지 못했어요</string>
+    <string name="home_hero_empty">이 지역에는 아직 촬영지 정보가 없어요</string>
+    <string name="home_next_spots">다음 후보</string>
+    <string name="home_next_golden_at">다음 황금시간은 %1$s %2$s</string>
+    <string name="best_time_now">지금 가면 좋아요</string>
+    <string name="best_time_today">%1$s부터 좋아요</string>
+    <string name="best_time_tomorrow">내일 %1$s부터 좋아요</string>
+    <string name="arrive_now">지금 가면 좋아요</string>
+    <string name="arrive_today">%1$s 도착 추천</string>
+    <string name="arrive_tomorrow">내일 %1$s 도착 추천</string>
+    <string name="weather_feels">체감 %1$s</string>
+    <string name="spot_score">%1$d점</string>
+    <string name="cd_open_map">지도에서 보기</string>
+    <string name="detail_fact_stay">머무는 시간</string>
+    <string name="detail_facing_any">어느 쪽이든</string>
+    <string name="detail_time_unknown">확인 안 됨</string>
+    <string name="detail_compose_title">이렇게 담아 보세요</string>
+    <string name="detail_golden_title">오늘의 황금시간</string>
+    <string name="detail_golden_morning">아침 %1$s–%2$s</string>
+    <string name="detail_golden_evening">저녁 %1$s–%2$s</string>
 </resources>

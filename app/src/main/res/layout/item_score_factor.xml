@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 포토스코어 항목 하나. 이름 · 점수 · 막대 · 근거 한 줄. -->
+<!-- 점수 항목 하나. 접혀 있으면 이름과 막대만, 펼치면 받은 점수와 근거까지. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="@dimen/space_m"
+    android:layout_marginBottom="@dimen/space_s"
     android:orientation="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
@@ -19,33 +20,37 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="@color/text_primary"
-            android:textStyle="bold"
-            tools:text="빛 조건" />
+            tools:text="계절" />
+
+        <ProgressBar
+            android:id="@+id/pb_factor"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="0dp"
+            android:layout_height="6dp"
+            android:layout_weight="3"
+            android:max="100"
+            android:progressDrawable="@drawable/bg_factor_bar"
+            tools:progress="80" />
 
         <TextView
             android:id="@+id/tv_factor_value"
             style="@style/Text.Body"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textStyle="bold"
-            tools:text="20 / 20" />
+            android:layout_weight="1"
+            android:gravity="end"
+            android:textColor="@color/text_primary"
+            android:visibility="gone"
+            tools:text="20 / 20"
+            tools:visibility="visible" />
     </LinearLayout>
-
-    <ProgressBar
-        android:id="@+id/pb_factor"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="@dimen/space_xs"
-        android:max="100"
-        android:progressDrawable="@drawable/bg_factor_bar"
-        tools:progress="100" />
 
     <TextView
         android:id="@+id/tv_factor_reason"
         style="@style/Text.Caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/space_xs"
-        tools:text="지금 골든아워이고 서향이에요. 최적 조건이에요" />
+        android:visibility="gone"
+        tools:text="지금 황금시간이고 서향이에요"
+        tools:visibility="visible" />
 </LinearLayout>

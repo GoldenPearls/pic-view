@@ -8,9 +8,12 @@ import android.util.Log
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.core.view.children
+import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
@@ -33,7 +36,9 @@ import com.youngs.picview.databinding.ItemVisitRowBinding
 import com.youngs.picview.domain.course.CourseStop
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.light.LightPhase
-import com.youngs.picview.domain.light.SunTimes
+import com.youngs.picview.domain.light.BestDay
+import com.youngs.picview.domain.light.nextBestTime
+import com.youngs.picview.domain.light.windowOf
 import com.youngs.picview.domain.mission.Missions
 import com.youngs.picview.domain.score.ScoreFactor
 import com.youngs.picview.domain.spot.Facing
@@ -45,12 +50,16 @@ import com.youngs.picview.domain.weather.WeatherAdviser
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.domain.guide.SiseonGuide
 import com.youngs.picview.ui.guide.GuideOverlayView
+import com.youngs.picview.ui.home.degrees
+import com.youngs.picview.ui.home.hhmm
+import com.youngs.picview.ui.home.weatherLine
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.mission.MissionFragment
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.TravelMode
 import com.youngs.picview.util.TtsController
 import com.youngs.picview.util.applyTopSystemBarInsetAsMargin
+import com.youngs.picview.util.matchStatusBarHeight
 import com.youngs.picview.ui.adapter.ImagePagerAdapter
 import com.youngs.picview.ui.guide.GuideActivity
 import com.youngs.picview.ui.photo.PhotoDeleter
@@ -65,7 +74,6 @@ import com.youngs.picview.ui.model.SpotItem
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
 import java.time.LocalTime
-import kotlin.math.roundToInt
 import com.youngs.picview.util.OverviewDigest
 import com.youngs.picview.util.OverviewFormatter
 
@@ -75,6 +83,9 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
 
     companion object {
         private const val ARG_SPOT = "spot"
+
+        /** 접혀 있을 때 보이는 점수 막대 수. */
+        private const val COLLAPSED_FACTORS = 4
 
         private val imageCache = mutableMapOf<String, List<ImageItem>>()
         private val detailCache = mutableMapOf<String, DetailItem>()
@@ -113,13 +124,24 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentDetailBinding.bind(view)
         // 날씨는 고른 지역의 것입니다. 다른 지역에서 찜한 곳을 열어도 알 수 있게 적습니다.
-        binding.tvLiveEyebrow.text =
+        binding.tvLiveTitle.text =
             getString(R.string.detail_live_weather, CurrentRegion.value.shortName)
 
         // 히어로 사진은 상태바 뒤까지 깔리는 게 맞지만, 그 위의 버튼은
         // 시계·배터리와 겹치면 안 됩니다. 마진으로 내립니다.
         binding.btnBack.applyTopSystemBarInsetAsMargin()
         binding.layoutHeroActions.applyTopSystemBarInsetAsMargin()
+
+        // 사진 위에서는 투명하고, 글이 상태바 뒤로 들어올 때 바탕색으로 덮습니다.
+        binding.viewStatusBar.matchStatusBarHeight()
+        binding.scrollDetail.setOnScrollChangeListener { v, _, y, _, _ ->
+            val fadeEnd = 280 * v.resources.displayMetrics.density
+            binding.viewStatusBar.alpha = ((y / fadeEnd - 0.7f) / 0.3f).coerceIn(0f, 1f)
+            updateStatusIcons()
+        }
+        // 이 위에 미션 같은 화면이 덮이면 그 화면의 바탕에 맞는 색으로 돌립니다.
+        parentFragmentManager.addOnBackStackChangedListener(backStackListener)
+        updateStatusIcons()
 
         binding.btnBack.setOnClickListener { parentFragmentManager.popBackStack() }
 
@@ -129,6 +151,22 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         // 근거를 그린 뒤에만 이어 붙여, 저장한 코스·다녀온 곳에서 들어온
         // 장소는 "더 알아보기"를 눌러도 아무 일이 없었습니다.
         setupInfoToggle()
+    }
+
+    private val backStackListener =
+        FragmentManager.OnBackStackChangedListener { updateStatusIcons() }
+
+    /** 상태바의 시계·배터리를 사진 위에서는 희게, 크림색 바탕에서는 짙게 둡니다. */
+    private fun updateStatusIcons() {
+        val b = _binding ?: return
+        val onTop = parentFragmentManager.fragments.lastOrNull { it.isVisible || it === this } === this
+        setLightStatusIcons(onTop && b.viewStatusBar.alpha < 0.5f)
+    }
+
+    private fun setLightStatusIcons(light: Boolean) {
+        val window = activity?.window ?: return
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = !light
     }
 
     override fun onResume() {
@@ -202,9 +240,6 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         binding.tvDetailTitle.text = spot.title
         binding.tvDetailAddress.text = spot.addr1
         binding.tvDetailAddress.isVisible = spot.addr1.isNotBlank()
-
-        binding.layoutDetailScore.isVisible = spot.score > 0
-        binding.tvDetailScore.text = spot.score.toString()
 
         renderShootingFacts(spot)
         renderScoreBreakdown(spot)
@@ -480,10 +515,8 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     /**
      * 이 장소를 언제·어느 방향에서·어떤 구도로 찍는지.
      *
-     * 화면을 다시 짜면서 그래프를 얹었습니다. 예전에는 "일몰 골든아워 ·
-     * 서향" 한 줄뿐이라 그것이 지금으로부터 얼마나 먼 이야기인지 알 수
-     * 없었습니다. 그래프가 지금 위치를 찍어 주고, 그 아래 문장이 몇 시부터
-     * 몇 시까지인지를 닫습니다.
+     * 시각은 홈·탐색 카드와 같은 [windowOf] 에서 나옵니다. 카드에서 본 시각이
+     * 상세에서 달라지면 어느 쪽도 믿지 않게 됩니다.
      */
     private fun renderShootingFacts(spot: SpotItem) {
         val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
@@ -492,50 +525,27 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
 
         binding.viewShootWindow.sunTimes = sun
 
-        val window = pickWindow(sun, facts.bestPhase)
-        val phase = window?.phase ?: facts.bestPhase
+        val phase = facts.bestPhase
 
-        // 제목이 "오늘의 촬영 적기" 로 고정돼 있으면 아침·저녁 어느 쪽
-        // 이야기인지 그래프를 읽어야 압니다. 제목에서 바로 말합니다.
-        binding.tvShootWindowTitle.text = getString(
-            R.string.detail_window_title,
-            getString(
-                if (phase == LightPhase.SUNRISE) R.string.detail_window_morning
-                else R.string.detail_window_evening
-            )
-        )
-
-        binding.tvDetailBestTime.text = window?.let {
+        binding.tvDetailBestTime.text = sun.windowOf(phase)?.let {
             getString(R.string.detail_window_range, it.start.hhmm(), it.end.hhmm())
-        } ?: getString(R.string.course_sun_unknown)
-
-        // "서향"은 지도의 말이고 "서향 빛"이 사진의 말입니다(시안 표기).
-        // 실내·무관은 빛의 방향이 없으므로 이름 그대로 둡니다.
-        binding.tvDetailFacing.text = if (facts.facing.bearing != null) {
-            getString(R.string.detail_facing_light, facts.facing.label)
-        } else {
-            facts.facing.label
-        }
-
-        // 가운데 칸은 시안대로 "이 시간에 무엇을 담게 되는가"입니다.
-        binding.tvDetailSubject.text = phase.subject
+        } ?: getString(R.string.detail_time_unknown)
+        binding.tvDetailFacing.text =
+            if (facts.facing == Facing.ANY) getString(R.string.detail_facing_any) else facts.facing.label
+        binding.tvDetailStay.text = getString(R.string.travel_minutes, facts.stayMinutes)
 
         // 날씨가 구도를 바꿉니다. 흐린 날의 정면 촬영과 맑은 날의 넓은
         // 풍경은 같은 장소에서도 다른 사진이 됩니다.
         val advice = WeatherAdviser.of(sky, phase, facts.facing, facts.guide)
 
-        // 날씨 한 줄은 위 라이브 카드가 이미 말했습니다. 여기서는 일정만
-        // 말합니다. 같은 문장을 두 번 쓰면 카드가 둘인 이유가 사라집니다.
-        binding.tvDetailLightLine.text = window?.let {
+        val golden = sun.upcomingGoldenWindows(LocalTime.MIN)
+        binding.tvDetailLightLine.text = golden.joinToString(", ") {
             getString(
-                R.string.detail_window_next,
-                getString(
-                    if (phase == LightPhase.SUNRISE) R.string.detail_window_morning
-                    else R.string.detail_window_evening
-                ),
+                if (it.phase == LightPhase.SUNRISE) R.string.detail_golden_morning
+                else R.string.detail_golden_evening,
                 it.start.hhmm(), it.end.hhmm()
             )
-        } ?: getString(R.string.course_sun_unknown)
+        }.ifEmpty { getString(R.string.course_sun_unknown) }
         binding.tvDetailFactsNote.text = advice.action
         renderGuideTabs(facts, advice.guide, phase)
 
@@ -732,51 +742,18 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
      */
     private fun renderLiveWeather(sky: SkyState?, advice: WeatherAdvice) {
         val temp = mainViewModel.temperatureC.value
-        val feels = mainViewModel.feelsLikeC.value
-        val humidity = mainViewModel.humidityPercent.value
 
-        // 관측을 하나도 못 받았으면 카드를 감춥니다. 빈 껍데기가 남는 것보다
+        // 관측을 하나도 못 받았으면 통째로 감춥니다. 빈 껍데기가 남는 것보다
         // 없는 편이 낫습니다.
-        binding.cardLiveWeather.isVisible = temp != null || sky != null
+        binding.layoutLiveWeather.isVisible = temp != null || sky != null
 
-        binding.tvLiveTemp.text = temp?.let { "${it.roundToInt()}°" } ?: "—"
-
-        val skyLabel = sky?.let { "${it.emoji} ${it.label}" } ?: getString(R.string.detail_no_weather)
-        binding.tvLiveSky.text = if (humidity != null) {
-            getString(R.string.detail_sky_humidity, skyLabel, humidity.roundToInt())
-        } else {
-            skyLabel
-        }
-
-        // 체감·습도는 시안대로 오른쪽 숫자 열에 모읍니다. 왼쪽 문장에는
-        // 날씨가 사진을 어떻게 바꾸는지 한 줄만 남깁니다.
-        binding.tvLiveNote.text = advice.headline
-
-        binding.tvLiveFeels.isVisible = feels != null
-        feels?.let {
-            binding.tvLiveFeels.text = getString(R.string.detail_feels_short, it.roundToInt())
-        }
-        binding.tvLiveHumidity.isVisible = humidity != null
-        humidity?.let {
-            binding.tvLiveHumidity.text =
-                getString(R.string.detail_humidity_short, it.roundToInt())
-        }
+        val row = binding.rowLiveWeather
+        row.tvWeatherTemp.text = degrees(temp)
+        row.tvWeatherSky.text = weatherLine(
+            requireContext(), sky, mainViewModel.feelsLikeC.value, mainViewModel.humidityPercent.value
+        )
+        row.tvWeatherNote.text = advice.headline
     }
-
-    /**
-     * 보여 줄 골든아워 창을 고릅니다.
-     *
-     * 이 장소의 최적 구간이 골든아워면 그 창을 그대로 씁니다. 서향 고택에
-     * 아침 골든아워를 권하면 해를 등지고 서게 되니 맞지 않습니다.
-     * 최적 구간이 골든아워가 아니면(한낮이 좋은 실내 등) 오늘 남은 것 중
-     * 가까운 쪽을 씁니다.
-     */
-    private fun pickWindow(sun: SunTimes, best: LightPhase) =
-        sun.upcomingGoldenWindows(LocalTime.MIN).firstOrNull { it.phase == best }
-            ?: sun.upcomingGoldenWindows().firstOrNull()
-            ?: sun.upcomingGoldenWindows(LocalTime.MIN).firstOrNull()
-
-    private fun LocalTime.hhmm() = "%02d:%02d".format(hour, minute)
 
     /**
      * 이 장소 한 곳짜리 출사 일정을 저장합니다.
@@ -789,15 +766,18 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
      */
     private fun savePlan(spot: SpotItem, facts: SpotFacts) {
         val sun = mainViewModel.sunTimes
-        val window = pickWindow(sun, facts.bestPhase)
+        val best = sun.nextBestTime(facts.bestPhase)
 
-        val arrive = window?.start ?: LocalTime.of(9, 0)
+        val arrive = best?.start ?: LocalTime.of(9, 0)
+        // 황금시간은 끝까지 머물고, 서너 시간짜리 구간은 그 장소에 필요한 만큼만 잡습니다.
+        val leave = arrive.plusMinutes(facts.stayMinutes.toLong())
+            .let { if (best != null && (facts.bestPhase.isGolden || it > best.end)) best.end else it }
         val stop = CourseStop(
             spot = spot,
             facts = facts,
             arriveAt = arrive,
-            leaveAt = window?.end ?: arrive.plusMinutes(60),
-            phase = window?.phase ?: facts.bestPhase,
+            leaveAt = leave,
+            phase = facts.bestPhase,
             travelMinutes = 0,
             travelKm = 0.0,
             reason = facts.note,
@@ -806,7 +786,7 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
 
         // 오늘의 창이 이미 지났으면 내일 계획으로 저장합니다. 밤 9시에 저장한
         // 18:40 창을 "오늘의 출사 계획"으로 띄우면 이미 끝난 일정입니다.
-        val planDate = if (arrive.isBefore(LocalTime.now())) {
+        val planDate = if (best?.day == BestDay.TOMORROW) {
             java.time.LocalDate.now().plusDays(1)
         } else {
             java.time.LocalDate.now()
@@ -846,34 +826,28 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
      * 점수를 항목별로 펼쳐 보여 줍니다.
      *
      * 추천 점수는 근거가 보여야 신뢰가 생깁니다.
-     * 기본은 한 줄 요약만 보여 주고, 눌러야 전체가 펼쳐집니다.
+     * 기본은 요약과 막대 넷만 보이고, 누르면 나머지 항목과 근거가 펼쳐집니다.
      */
     private fun renderScoreBreakdown(spot: SpotItem) {
         val score = mainViewModel.scoreOf(spot.contentId)
-        val header = binding.layoutScoreHeader
         val container = binding.layoutScoreFactors
 
-        if (score == null || score.factors.isEmpty()) {
-            header.isVisible = false
-            binding.tvScoreHeadline.isVisible = false
-            container.isVisible = false
-            return
-        }
+        binding.layoutScore.isVisible = score != null && score.factors.isNotEmpty()
+        if (score == null || score.factors.isEmpty()) return
 
         // 강점 둘과 발목을 잡은 것 하나를 엮어 설명합니다.
         // 항목 하나만 보여 주면 "비가 오지 않아요" 로 끝나 버립니다.
-        binding.tvScoreTitle.setText(R.string.detail_score_title)
-        binding.gaugeScore.score = score.total
+        binding.tvScoreTitle.text = getString(R.string.detail_score_title, score.total)
         binding.tvScoreHeadline.text = score.summary
 
+        // 점수를 가장 크게 흔드는 항목부터. 접혀 있을 때는 앞의 넷만 보입니다.
         container.removeAllViews()
-        score.factors.forEach { factor ->
+        score.factors.sortedByDescending { it.max - it.min }.forEach { factor ->
             container.addView(buildFactorRow(factor))
         }
 
-        header.setOnClickListener { toggleFactors() }
+        binding.layoutScoreHeader.setOnClickListener { toggleFactors() }
         applyFactorsVisibility()
-        setupInfoToggle()
     }
 
     /**
@@ -906,7 +880,11 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     }
 
     private fun applyFactorsVisibility() {
-        binding.layoutScoreFactors.isVisible = factorsExpanded
+        binding.layoutScoreFactors.children.forEachIndexed { index, row ->
+            row.isVisible = factorsExpanded || index < COLLAPSED_FACTORS
+            row.findViewById<View>(R.id.tv_factor_value).isVisible = factorsExpanded
+            row.findViewById<View>(R.id.tv_factor_reason).isVisible = factorsExpanded
+        }
         binding.tvScoreToggle.setText(
             if (factorsExpanded) R.string.detail_score_collapse
             else R.string.detail_score_expand
@@ -924,18 +902,6 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
         )
         row.tvFactorReason.text = factor.reason
         row.pbFactor.progress = (factor.ratio * 100).toInt()
-
-        // 점수를 깎은 항목은 빨간 계열로 구분합니다.
-        val color = ContextCompat.getColor(
-            requireContext(),
-            if (factor.earned < 0) R.color.maple_500 else R.color.golden_600
-        )
-        row.pbFactor.progressDrawable?.mutate()?.let { drawable ->
-            (drawable as? android.graphics.drawable.LayerDrawable)
-                ?.findDrawableByLayerId(android.R.id.progress)
-                ?.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN)
-        }
-        row.tvFactorValue.setTextColor(color)
 
         return row.root
     }
@@ -1153,6 +1119,8 @@ class DetailFragment : Fragment(R.layout.fragment_detail) {
     }
 
     override fun onDestroyView() {
+        parentFragmentManager.removeOnBackStackChangedListener(backStackListener)
+        setLightStatusIcons(false)
         super.onDestroyView()
         _binding = null
     }

@@ -38,7 +38,7 @@
 
                 <TextView
                     android:id="@+id/tv_senior_brand"
-                    style="@style/Text.Title"
+                    style="@style/Text.Brand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="?attr/selectableItemBackground"

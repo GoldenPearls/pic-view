@@ -42,7 +42,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:gravity="center"
-            android:textSize="10sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="bold"
             tools:text="석양" />
 

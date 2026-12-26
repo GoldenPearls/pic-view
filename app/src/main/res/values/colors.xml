@@ -67,6 +67,8 @@
 
     <color name="text_primary">#2A211C</color>
     <color name="text_secondary">#5A4A3E</color>
+    <!-- 작은 글씨. text_tertiary 는 크림 바탕에서 3.2:1 이라 12sp 글자에 쓰지 않습니다(이 값은 5:1). -->
+    <color name="text_caption">#7A675A</color>
     <color name="text_tertiary">#9B8878</color>
     <color name="text_on_brand">#FFFFFF</color>
 

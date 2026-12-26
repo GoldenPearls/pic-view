@@ -9,6 +9,7 @@
     android:focusable="true">
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_detail"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
@@ -21,16 +22,9 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!--
-              ================= 히어로 이미지 =================
-
-              시안(상세 개편안)대로 장소명·주소·점수를 사진 위에 얹습니다.
-              사진 아래 흰 여백에 두면 첫 화면에서 사진과 이름이 분리돼
-              "이 사진이 그 장소"라는 연결을 눈이 다시 만들어야 합니다.
-            -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="380dp"
+                android:layout_height="300dp"
                 android:background="@color/bg_image_placeholder">
 
                 <androidx.viewpager2.widget.ViewPager2
@@ -60,7 +54,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/space_m"
                         android:text="@string/no_image"
-                        android:textAppearance="@style/Text.Caption" />
+                        style="@style/Text.Caption" />
                 </LinearLayout>
 
                 <!-- 상단 스크림 (뒤로가기 버튼 가독성) -->
@@ -72,8 +66,8 @@
 
                 <ImageView
                     android:id="@+id/btn_back"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:layout_gravity="top|start"
                     android:layout_margin="@dimen/space_m"
                     android:background="@drawable/bg_glass_circle"
@@ -82,7 +76,7 @@
                     android:src="@drawable/ic_arrow_back"
                     app:tint="@color/white" />
 
-                <!-- 찜·공유·길찾기. 시안의 오른쪽 위 동그라미 버튼 자리입니다. -->
+                <!-- 찜·공유. 길찾기는 주소 옆에 있습니다. -->
                 <LinearLayout
                     android:id="@+id/layout_hero_actions"
                     android:layout_width="wrap_content"
@@ -93,35 +87,25 @@
 
                     <ImageView
                         android:id="@+id/btn_favorite"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:background="@drawable/bg_glass_circle"
                         android:contentDescription="@string/cd_favorite"
-                        android:padding="9dp"
+                        android:padding="11dp"
                         android:src="@drawable/ic_heart"
                         app:tint="@color/white" />
 
                     <ImageView
                         android:id="@+id/btn_share"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:layout_marginStart="@dimen/space_s"
                         android:background="@drawable/bg_glass_circle"
                         android:contentDescription="@string/cd_share"
-                        android:padding="9dp"
+                        android:padding="11dp"
                         android:src="@drawable/ic_share"
                         app:tint="@color/white" />
 
-                    <ImageView
-                        android:id="@+id/btn_navigate"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:layout_marginStart="@dimen/space_s"
-                        android:background="@drawable/bg_glass_circle"
-                        android:contentDescription="@string/action_navigate"
-                        android:padding="9dp"
-                        android:src="@drawable/ic_directions"
-                        app:tint="@color/white" />
                 </LinearLayout>
 
                 <com.google.android.material.progressindicator.CircularProgressIndicator
@@ -159,101 +143,7 @@
                     android:visibility="gone"
                     app:tint="@color/white" />
 
-                <!-- 아래 스크림 — 사진 위 글자가 어떤 사진에서도 읽히게. -->
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="180dp"
-                    android:layout_gravity="bottom"
-                    android:background="@drawable/bg_scrim_bottom" />
-
-                <!-- 장소명·주소·점수. 시안대로 사진 위에 얹습니다. -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="24dp"
-                    android:paddingBottom="24dp">
-
-                    <LinearLayout
-                        android:id="@+id/layout_detail_score"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/space_m"
-                        android:background="@drawable/bg_score_chip"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="11dp"
-                        android:paddingVertical="6dp"
-                        tools:visibility="visible">
-
-                        <ImageView
-                            android:layout_width="13dp"
-                            android:layout_height="13dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_star"
-                            app:tint="@color/score_chip_icon" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
-                            android:text="@string/detail_photo_score"
-                            android:textColor="@color/score_chip_text"
-                            android:textSize="@dimen/text_caption" />
-
-                        <TextView
-                            android:id="@+id/tv_detail_score"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="5dp"
-                            android:textColor="@color/score_chip_text"
-                            android:textSize="@dimen/text_caption"
-                            android:textStyle="bold"
-                            tools:text="92" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tv_detail_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="-0.02"
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/text_display"
-                        android:textStyle="bold"
-                        tools:text="내장산 국립공원" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/space_s"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:layout_marginTop="2dp"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_place"
-                            app:tint="#CCFFFFFF" />
-
-                        <TextView
-                            android:id="@+id/tv_detail_address"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:textColor="#E6FFFFFF"
-                            android:textSize="@dimen/text_body"
-                            tools:text="전북특별자치도 정읍시 내장산로 936" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!--
-                  페이지 인디케이터. 사진 맨 아래 가운데, 주소 줄 밑에 둡니다.
-                  위에 두었더니 시계·배터리 옆에 떠서 사진 장수 표시로 읽히지
-                  않았습니다. 글 묶음의 아래 여백 안에 앉히므로 글과 겹치지 않습니다.
-                -->
+                <!-- 사진 장수. 사진 맨 아래 가운데에 둡니다. -->
                 <LinearLayout
                     android:id="@+id/layout_indicator"
                     android:layout_width="wrap_content"
@@ -264,480 +154,430 @@
                     android:orientation="horizontal" />
             </FrameLayout>
 
-            <!-- ================= 본문 ================= -->
+            <!--
+              ================= 본문 =================
+
+              읽는 순서가 곧 결정하는 순서입니다. 어디인지 → 언제·어느 쪽·얼마나
+              → 오늘 갈 만한지 → 가서 어떻게 담는지. 역사와 이용 정보는 그 뒤입니다.
+            -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@color/bg_page"
                 android:orientation="vertical"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="24dp">
+                android:paddingHorizontal="@dimen/screen_padding"
+                android:paddingTop="@dimen/space_xl">
 
-                <!--
-                  ============ 지금 이 자리의 날씨 ============
+                <TextView
+                    android:id="@+id/tv_detail_title"
+                    style="@style/Text.Display"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="28sp"
+                    tools:text="우화정" />
 
-                  날씨를 "흐림 26℃" 로 보여 주고 끝내면 그건 날씨 앱입니다.
-                  출사에서 흐림은 나쁜 날이 아니라 **다른 날** 입니다. 그래서
-                  숫자 옆에 그 날씨가 사진을 어떻게 바꾸는지를 함께 답니다.
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_s"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                  어둡게 둡니다. 아래 빛 카드가 밝은 살구색이라, 같은 톤으로
-                  두면 두 카드가 한 덩어리로 뭉쳐 보입니다.
-                -->
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/card_live_weather"
+                    <TextView
+                        android:id="@+id/tv_detail_address"
+                        style="@style/Text.Body"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        tools:text="전북특별자치도 정읍시 내장동 598-7" />
+
+                    <TextView
+                        android:id="@+id/btn_navigate"
+                        style="@style/Text.Body"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:drawablePadding="@dimen/space_xs"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/touch_target"
+                        android:paddingStart="@dimen/space_l"
+                        android:paddingEnd="0dp"
+                        android:text="@string/action_navigate"
+                        android:textColor="@color/maple_600"
+                        android:textStyle="bold"
+                        app:drawableStartCompat="@drawable/ic_directions"
+                        app:drawableTint="@color/maple_600" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                    android:paddingVertical="@dimen/space_l">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/detail_fact_time" />
+
+                        <TextView
+                            android:id="@+id/tv_detail_best_time"
+                            style="@style/Text.SectionTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textSize="16sp"
+                            tools:text="16:26–17:26" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/detail_fact_facing" />
+
+                        <TextView
+                            android:id="@+id/tv_detail_facing"
+                            style="@style/Text.SectionTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textSize="16sp"
+                            tools:text="서향" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/detail_fact_stay" />
+
+                        <TextView
+                            android:id="@+id/tv_detail_stay"
+                            style="@style/Text.SectionTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textSize="16sp"
+                            tools:text="120분" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider" />
+
+                <!-- ============ 오늘 여기는 몇 점, 왜 ============ -->
+                <LinearLayout
+                    android:id="@+id/layout_score"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_l"
-                    app:cardBackgroundColor="@color/live_weather_bg"
-                    app:cardCornerRadius="@dimen/radius_card"
-                    app:cardElevation="0dp">
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/layout_score_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/touch_target"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_score_title"
+                            style="@style/Text.SectionTitle"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            tools:text="오늘 여기는 78점" />
+
+                        <TextView
+                            android:id="@+id/tv_score_toggle"
+                            style="@style/Text.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/detail_score_expand"
+                            android:textColor="@color/maple_600" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_score_headline"
+                        style="@style/Text.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_primary"
+                        tools:text="눈 덮인 능선이 절정이에요. 눈이 와서 설경을 담기 좋아요." />
+
+                    <LinearLayout
+                        android:id="@+id/layout_score_factors"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_m"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- ============ 구도 · 방향 · 인물 ============ -->
+                <TextView
+                    style="@style/Text.SectionTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2xl"
+                    android:text="@string/detail_compose_title" />
+
+                <!-- 오늘 날씨라면 무엇을 어떻게 담을지. 이름보다 이 말이 먼저 필요합니다. -->
+                <TextView
+                    android:id="@+id/tv_detail_facts_note"
+                    style="@style/Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:layout_marginBottom="@dimen/space_m"
+                    android:textColor="@color/text_primary"
+                    tools:text="눈이 그친 직후 발자국 없는 앞마당을 넓게 담아 보세요" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggle_guide_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:checkedButton="@id/btn_tab_composition"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <Button
+                        android:id="@+id/btn_tab_composition"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/detail_tab_composition" />
+
+                    <Button
+                        android:id="@+id/btn_tab_direction"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/detail_tab_direction" />
+
+                    <Button
+                        android:id="@+id/btn_tab_people"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/detail_tab_people" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- ── 구도 ── -->
+                <LinearLayout
+                    android:id="@+id/layout_guide_composition"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:orientation="vertical">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:baselineAligned="false"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="@dimen/space_l">
+                        android:orientation="horizontal">
+
+                        <!-- 이 장소 사진 위에 실제 가이드 선을 얹습니다. -->
+                        <FrameLayout
+                            android:layout_width="0dp"
+                            android:layout_height="132dp"
+                            android:layout_weight="1">
+
+                            <ImageView
+                                android:id="@+id/iv_comp_sample"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@color/bg_image_placeholder"
+                                android:contentDescription="@null"
+                                android:scaleType="centerCrop" />
+
+                            <com.youngs.picview.ui.guide.GuideOverlayView
+                                android:id="@+id/view_comp_overlay"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent" />
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
+                            android:layout_marginStart="@dimen/space_l"
+                            android:layout_weight="1.1"
                             android:orientation="vertical">
 
                             <TextView
-                                android:id="@+id/tv_live_eyebrow"
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.12"
-                                tools:text="LIVE WEATHER · 정읍"
-                                android:textColor="@color/live_weather_eyebrow"
-                                android:textSize="10sp" />
-
-                            <TextView
-                                android:id="@+id/tv_live_sky"
+                                android:id="@+id/tv_comp_title"
                                 style="@style/Text.SectionTitle"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textColor="@color/white"
-                                tools:text="부분 흐림 · 84%" />
+                                tools:text="삼분할 구도" />
 
                             <TextView
-                                android:id="@+id/tv_live_note"
-                                style="@style/Text.Caption"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:textColor="#B3FFFFFF"
-                                tools:text="체감 29℃ · 구름 사이로 짧은 빛이 들어와요" />
-                        </LinearLayout>
-
-                        <!--
-                          오른쪽 열 — 큰 온도 아래 체감·습도.
-                          시안대로 숫자 셋을 한 열에 모읍니다. 체감이 왼쪽 문장에
-                          섞여 있으면 "지금 몇 도인가"를 두 번 읽게 됩니다.
-                        -->
-                        <LinearLayout
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/space_m"
-                            android:gravity="end"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:id="@+id/tv_live_temp"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/white"
-                                android:textSize="@dimen/text_display"
-                                android:textStyle="bold"
-                                tools:text="26°" />
-
-                            <TextView
-                                android:id="@+id/tv_live_feels"
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="#B3FFFFFF"
-                                tools:text="체감 29℃" />
-
-                            <TextView
-                                android:id="@+id/tv_live_humidity"
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="#B3FFFFFF"
-                                tools:text="💧 습도 82%" />
-                        </LinearLayout>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!--
-                  ============ 오늘의 촬영 적기 ============
-
-                  이 카드를 사진·장소명 바로 다음으로 끌어올렸습니다. 예전에는
-                  긴 장소 설명이 먼저 나오고 촬영 정보가 그 아래 있었는데,
-                  상세 화면에서 구하는 답은 "이 집이 언제 지어졌나"가 아니라
-                  **"오늘 몇 시에 여기 오면 되나"** 입니다.
-                -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Card.Elevated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_xl"
-                    app:cardBackgroundColor="@color/maple_50"
-                    app:strokeWidth="0dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="@dimen/space_l">
-
-                        <TextView
-                            style="@style/Text.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:letterSpacing="0.12"
-                            android:text="@string/detail_shoot_eyebrow"
-                            android:textColor="@color/maple_600"
-                            android:textSize="10sp" />
-
-                        <TextView
-                            android:id="@+id/tv_shoot_window_title"
-                            style="@style/Text.SectionTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/maple_800"
-                            tools:text="오늘의 저녁 황금시간" />
-
-                        <!--
-                          그래프를 읽기 전에 결론부터 말합니다.
-                          "저녁 황금시간 · 따뜻한 사광" 한 줄이면 그래프는
-                          근거를 확인하는 그림이 됩니다.
-                        -->
-                        <TextView
-                            android:id="@+id/tv_detail_light_line"
-                            style="@style/Text.Caption"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textColor="@color/maple_700"
-                            tools:text="저녁 황금시간 · 따뜻한 사광" />
-
-                        <com.youngs.picview.ui.detail.ShootingWindowView
-                            android:id="@+id/view_shoot_window"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_s" />
-
-                        <!--
-                          시간과 몸이 느끼는 조건을 나란히 둡니다. 출사는
-                          "몇 시에 가나" 와 "가서 얼마나 버티나" 가 한 쌍이라
-                          따로 읽으면 계획이 안 섭니다.
-                        -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_m"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="4dp"
-                                android:layout_weight="1.3"
-                                android:background="@drawable/bg_detail_fact"
-                                android:orientation="vertical"
-                                android:padding="@dimen/space_m">
-
-                                <TextView
-                                    style="@style/Text.Caption"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/detail_fact_time"
-                                    android:textColor="@color/maple_600"
-                                    android:textSize="10sp" />
-
-                                <TextView
-                                    android:id="@+id/tv_detail_best_time"
-                                    style="@style/Text.SectionTitle"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="@color/maple_800"
-                                    tools:text="18:21-19:21" />
-                            </LinearLayout>
-
-                            <!--
-                              가운데 칸은 시안대로 "추천 촬영 대상"입니다.
-                              체감온도는 위 날씨 카드가 이미 말하므로 여기서
-                              또 말하면 같은 숫자가 두 카드에 남습니다.
-                            -->
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginHorizontal="4dp"
-                                android:layout_weight="1.4"
-                                android:background="@drawable/bg_detail_fact"
-                                android:orientation="vertical"
-                                android:padding="@dimen/space_m">
-
-                                <TextView
-                                    style="@style/Text.Caption"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/detail_fact_subject"
-                                    android:textColor="@color/maple_600"
-                                    android:textSize="10sp" />
-
-                                <TextView
-                                    android:id="@+id/tv_detail_subject"
-                                    style="@style/Text.Body"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="@color/maple_800"
-                                    android:textStyle="bold"
-                                    tools:text="한옥 지붕선 / 실루엣" />
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_detail_fact"
-                                android:orientation="vertical"
-                                android:padding="@dimen/space_m">
-
-                                <TextView
-                                    style="@style/Text.Caption"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/detail_fact_facing"
-                                    android:textColor="@color/maple_600"
-                                    android:textSize="10sp" />
-
-                                <TextView
-                                    android:id="@+id/tv_detail_facing"
-                                    style="@style/Text.SectionTitle"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:textColor="@color/maple_800"
-                                    tools:text="서향" />
-                            </LinearLayout>
-                        </LinearLayout>
-
-                        <!-- 이 장소만의 한 줄. 숫자가 못 하는 말을 합니다. -->
-                        <TextView
-                            android:id="@+id/tv_detail_facts_note"
-                            style="@style/Text.Body"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_s"
-                            android:background="@drawable/bg_detail_note"
-                            android:padding="@dimen/space_m"
-                            android:textColor="@color/maple_800"
-                            tools:text="자연 풍경은 해질 무렵 색이 가장 깊어져요" />
-
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-
-                <!--
-                  ============ 촬영 가이드 : 구도 · 방향 · 인물 ============
-
-                  시안의 탭 셋입니다. 예전에는 구도·방향·빛이 알약 세 개로
-                  요약만 됐는데, 현장에서 필요한 것은 이름이 아니라
-                  "그래서 어떻게 서고 어디를 보나"입니다. 탭 하나가 물음
-                  하나에 답합니다.
-                -->
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Card.Elevated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_l"
-                    app:strokeWidth="0dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="@dimen/space_l">
-
-                        <com.google.android.material.button.MaterialButtonToggleGroup
-                            android:id="@+id/toggle_guide_tabs"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:checkedButton="@id/btn_tab_composition"
-                            app:selectionRequired="true"
-                            app:singleSelection="true">
-
-                            <Button
-                                android:id="@+id/btn_tab_composition"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/detail_tab_composition" />
-
-                            <Button
-                                android:id="@+id/btn_tab_direction"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/detail_tab_direction" />
-
-                            <Button
-                                android:id="@+id/btn_tab_people"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/detail_tab_people" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
-
-                        <!-- ── 구도 ── -->
-                        <LinearLayout
-                            android:id="@+id/layout_guide_composition"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_l"
-                            android:orientation="vertical">
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:baselineAligned="false"
-                                android:orientation="horizontal">
-
-                                <!-- 이 장소 사진 위에 실제 가이드 선을 얹습니다. -->
-                                <FrameLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="132dp"
-                                    android:layout_weight="1">
-
-                                    <ImageView
-                                        android:id="@+id/iv_comp_sample"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent"
-                                        android:background="@color/bg_image_placeholder"
-                                        android:contentDescription="@null"
-                                        android:scaleType="centerCrop" />
-
-                                    <com.youngs.picview.ui.guide.GuideOverlayView
-                                        android:id="@+id/view_comp_overlay"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="match_parent" />
-                                </FrameLayout>
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="@dimen/space_l"
-                                    android:layout_weight="1.1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:id="@+id/tv_comp_title"
-                                        style="@style/Text.SectionTitle"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        tools:text="삼분할 구도" />
-
-                                    <TextView
-                                        android:id="@+id/tv_comp_desc"
-                                        style="@style/Text.Body"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="@dimen/space_xs"
-                                        tools:text="화면을 3x3으로 나누고 교차점에 피사체를 놓아보세요" />
-
-                                    <TextView
-                                        style="@style/Text.Caption"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="@dimen/space_m"
-                                        android:text="@string/guide_comp_when"
-                                        android:textColor="@color/maple_600" />
-
-                                    <TextView
-                                        android:id="@+id/tv_comp_when"
-                                        style="@style/Text.Caption"
-                                        android:layout_width="match_parent"
-                                        android:layout_height="wrap_content"
-                                        tools:text="한옥과 수면, 하늘의 균형을 잡고 싶을 때 좋아요." />
-                                </LinearLayout>
-                            </LinearLayout>
-
-                            <TextView
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="@dimen/space_l"
-                                android:text="@string/guide_comp_alt"
-                                android:textColor="@color/text_secondary" />
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chips_comp_alt"
+                                android:id="@+id/tv_comp_desc"
+                                style="@style/Text.Body"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="@dimen/space_xs"
-                                app:chipSpacingHorizontal="6dp"
-                                app:chipSpacingVertical="0dp" />
-                        </LinearLayout>
+                                tools:text="화면을 3x3으로 나누고 교차점에 피사체를 놓아보세요" />
 
-                        <!-- ── 방향 ── -->
-                        <LinearLayout
-                            android:id="@+id/layout_guide_direction"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_l"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal"
-                            android:visibility="gone">
-
-                            <com.youngs.picview.ui.detail.FacingCompassView
-                                android:id="@+id/view_facing_compass"
-                                android:layout_width="96dp"
-                                android:layout_height="96dp"
-                                android:layout_gravity="center_vertical" />
-
-                            <LinearLayout
-                                android:layout_width="0dp"
+                            <TextView
+                                style="@style/Text.Caption"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_gravity="center_vertical"
-                                android:layout_marginStart="@dimen/space_l"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
+                                android:layout_marginTop="@dimen/space_m"
+                                android:text="@string/guide_comp_when"
+                                android:textColor="@color/maple_600" />
 
-                                <TextView
-                                    android:id="@+id/tv_dir_headline"
-                                    style="@style/Text.SectionTitle"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    tools:text="서향 · 해질 무렵" />
-
-                                <TextView
-                                    android:id="@+id/tv_dir_desc"
-                                    style="@style/Text.Body"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="@dimen/space_xs"
-                                    tools:text="해가 지는 방향의 부드러운 빛으로 실루엣과 반사를 살릴 수 있어요." />
-                            </LinearLayout>
+                            <TextView
+                                android:id="@+id/tv_comp_when"
+                                style="@style/Text.Caption"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                tools:text="한옥과 수면, 하늘의 균형을 잡고 싶을 때 좋아요." />
                         </LinearLayout>
+                    </LinearLayout>
 
-                        <!-- ── 인물 ── -->
-                        <LinearLayout
-                            android:id="@+id/layout_guide_people"
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_l"
+                        android:text="@string/guide_comp_alt"
+                        android:textColor="@color/text_secondary" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chips_comp_alt"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        app:chipSpacingHorizontal="6dp"
+                        app:chipSpacingVertical="6dp" />
+                </LinearLayout>
+
+                <!-- ── 방향 ── -->
+                <LinearLayout
+                    android:id="@+id/layout_guide_direction"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <com.youngs.picview.ui.detail.FacingCompassView
+                        android:id="@+id/view_facing_compass"
+                        android:layout_width="96dp"
+                        android:layout_height="96dp"
+                        android:layout_gravity="center_vertical" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        android:layout_marginStart="@dimen/space_l"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tv_dir_headline"
+                            style="@style/Text.SectionTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_l"
-                            android:orientation="vertical"
-                            android:visibility="gone" />
+                            tools:text="서향 · 해질 무렵" />
+
+                        <TextView
+                            android:id="@+id/tv_dir_desc"
+                            style="@style/Text.Body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/space_xs"
+                            tools:text="해가 지는 방향의 부드러운 빛으로 실루엣과 반사를 살릴 수 있어요." />
                     </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+
+                <!-- ── 인물 ── -->
+                <LinearLayout
+                    android:id="@+id/layout_guide_people"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+
+                <!-- ============ 오늘의 황금시간 ============ -->
+                <TextView
+                    style="@style/Text.SectionTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_2xl"
+                    android:text="@string/detail_golden_title" />
+
+                <TextView
+                    android:id="@+id/tv_detail_light_line"
+                    style="@style/Text.Body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    tools:text="아침 07:40–08:25, 저녁 16:26–17:26" />
+
+                <com.youngs.picview.ui.detail.ShootingWindowView
+                    android:id="@+id/view_shoot_window"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s" />
+
+                <!-- ============ 날씨 ============ -->
+                <LinearLayout
+                    android:id="@+id/layout_live_weather"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_live_title"
+                        style="@style/Text.SectionTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_2xl"
+                        tools:text="지금 정읍 날씨" />
+
+                    <include
+                        android:id="@+id/row_live_weather"
+                        layout="@layout/view_weather_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs" />
+                </LinearLayout>
 
                 <!--
                   ============ 이 장소에서 바로 할 수 있어요 ============
@@ -770,7 +610,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/detail_missions_here"
-                            android:textAppearance="@style/Text.SectionTitle" />
+                            style="@style/Text.SectionTitle" />
 
                         <TextView
                             android:id="@+id/tv_missions_more"
@@ -791,82 +631,6 @@
                         tools:itemCount="3"
                         tools:listitem="@layout/item_place_mission" />
                 </LinearLayout>
-
-                <!-- ============ 포토스코어 : 결과 한 줄 + 접이식 근거 ============ -->
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="20dp"
-                    android:background="@color/divider" />
-
-                <!--
-                  적합도는 숫자 한 줄이 아니라 원형 게이지로 말합니다.
-                  "58점"만 있으면 높은지 낮은지 견줄 데가 없어, 읽어도
-                  판단이 서지 않습니다. 절반쯤 찬 원은 글자를 읽기 전에
-                  이미 "그저 그렇다"를 말합니다.
-                -->
-                <LinearLayout
-                    android:id="@+id/layout_score_header"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.youngs.picview.ui.detail.ScoreGaugeView
-                        android:id="@+id/gauge_score"
-                        android:layout_width="84dp"
-                        android:layout_height="84dp"
-                        android:layout_marginEnd="@dimen/space_l" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/tv_score_title"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:textAppearance="@style/Text.SectionTitle"
-                                tools:text="오늘의 출사 적합도" />
-
-                            <TextView
-                                android:id="@+id/tv_score_toggle"
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detail_score_expand"
-                                android:textColor="@color/maple_600" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/tv_score_headline"
-                            style="@style/Text.Caption"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="@dimen/space_xs"
-                            android:textColor="@color/text_secondary"
-                            tools:text="서향이라 해가 드는 방향이에요 다만 비 없이 맑아요" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/layout_score_factors"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_m"
-                    android:orientation="vertical"
-                    android:visibility="gone"
-                    tools:visibility="visible" />
 
                 <!--
                   ============ 다녀왔어요 ============
@@ -953,7 +717,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/detail_section_info"
-                        android:textAppearance="@style/Text.SectionTitle" />
+                        style="@style/Text.SectionTitle" />
 
                     <TextView
                         android:id="@+id/tv_info_toggle"
@@ -1047,7 +811,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/detail_visit_info"
-                            android:textAppearance="@style/Text.SectionTitle" />
+                            style="@style/Text.SectionTitle" />
 
                         <TableLayout
                             android:id="@+id/table_detail_visit"
@@ -1074,29 +838,27 @@
         android:paddingBottom="20dp"
         android:weightSum="2">
 
-        <!--
-          시안대로 "출사 일정 저장 · 촬영 시작" 한 쌍입니다. 길찾기는
-          히어로 오른쪽 위 동그라미로 옮겼습니다 — 하단은 "찍는 일"의
-          자리이고, 길찾기는 장소를 정하기 전의 일이라서입니다.
-        -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_save_plan"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Button.Tonal"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
+            android:minHeight="56dp"
             android:text="@string/detail_save_plan"
-            android:textColor="@color/maple_700"
+            android:textColor="@color/text_primary"
+            app:backgroundTint="@color/bg_card_muted"
             app:icon="@drawable/ic_calendar"
-            app:iconTint="@color/maple_700"
-            app:strokeColor="@color/maple_300" />
+            app:iconGravity="textStart"
+            app:iconTint="@color/text_primary" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_start_guide"
             style="@style/Button.Primary"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:text="@string/action_shoot_start"
@@ -1105,5 +867,13 @@
             app:icon="@drawable/baseline_camera_alt_24"
             app:iconTint="@color/white" />
     </LinearLayout>
+
+    <!-- 상태바 뒤로 지나가는 글자가 시계와 겹치지 않게 덮는 띠. 높이는 코드가 맞춥니다. -->
+    <View
+        android:id="@+id/view_status_bar"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@color/bg_page"
+        android:alpha="0" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

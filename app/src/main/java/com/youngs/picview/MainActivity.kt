@@ -399,6 +399,9 @@ class MainActivity : BaseActivity() {
 
     // ────────────────────────── 화면 전환 ──────────────────────────
 
+    private var lastPushed: Class<out Fragment>? = null
+    private var lastPushedAt = 0L
+
     /**
      * 상세·지도처럼 탭 위에 덮이는 화면을 띄웁니다.
      *
@@ -406,6 +409,12 @@ class MainActivity : BaseActivity() {
      * Fragment 까지 전부 제거해서, 뒤로 가기로 돌아왔을 때 탭 상태가 날아갑니다.
      */
     fun pushScreen(fragment: Fragment) {
+        // 넘어가는 동안 한 번 더 눌리면 같은 화면이 두 겹으로 쌓입니다.
+        val now = SystemClock.elapsedRealtime()
+        if (fragment.javaClass == lastPushed && now - lastPushedAt < DOUBLE_TAP_MS) return
+        lastPushed = fragment.javaClass
+        lastPushedAt = now
+
         val current = tabFragments[currentTabId]
         val tx = supportFragmentManager.beginTransaction()
             .setCustomAnimations(
@@ -519,13 +528,9 @@ class MainActivity : BaseActivity() {
             step(R.string.tour_senior_tab_course_title, R.string.tour_senior_tab_course_body, tab(R.id.tab_course)),
             step(R.string.tour_senior_tab_help_title, R.string.tour_senior_tab_help_body, tab(R.id.tab_help))
         ) else listOf(
-            step(R.string.tour_home_date_title, R.string.tour_home_date_body, inHome(R.id.card_home_date)),
+            step(R.string.tour_home_date_title, R.string.tour_home_date_body, inHome(R.id.tv_home_date)),
+            step(R.string.tour_home_best_title, R.string.tour_home_best_body, inHome(R.id.card_home_hero)),
             step(R.string.tour_home_quick_title, R.string.tour_home_quick_body, inHome(R.id.layout_quick_actions)),
-            // 제목 줄과 그 아래 목록은 형제라 둘을 한 자리로 묶습니다.
-            step(
-                R.string.tour_home_best_title, R.string.tour_home_best_body,
-                inHome(R.id.layout_home_best), inHome(R.id.rv_home_best)
-            ),
             step(R.string.tour_home_guide_title, R.string.tour_home_guide_body, inHome(R.id.card_guide_entry)),
             step(R.string.tour_tab_course_title, R.string.tour_tab_course_body, tab(R.id.tab_course)),
             step(R.string.tour_tab_explore_title, R.string.tour_tab_explore_body, tab(R.id.tab_explore)),
@@ -859,6 +864,8 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
+        private const val DOUBLE_TAP_MS = 600L
+
         private const val STATE_TAB = "current_tab"
         private const val TAB_TAG_PREFIX = "tab_"
 

@@ -50,7 +50,7 @@
                 android:paddingHorizontal="3dp"
                 android:text="@string/mission_check"
                 android:textColor="@color/white"
-                android:textSize="10sp"
+                android:textSize="@dimen/text_caption"
                 android:visibility="gone"
                 tools:visibility="visible" />
         </FrameLayout>

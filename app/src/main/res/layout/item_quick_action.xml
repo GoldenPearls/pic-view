@@ -2,8 +2,8 @@
 <!--
   홈의 빠른 이동 타일.
 
-  색 사각형 + 이모지였던 것을 그림 + 설명으로 바꿨습니다. 이모지는 기기마다
-  다르게 그려지고, 라벨 한 낱말만으로는 "캘린더에 뭐가 있는지"가 안 보였습니다.
+  그림과 이름만 둡니다. 두 줄 설명은 10sp 라야 들어가서 읽히지 않았고,
+  그림이 이미 무엇인지 말합니다.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -37,7 +37,7 @@
 
     <TextView
         android:id="@+id/tv_qa_label"
-        style="@style/Text.Caption"
+        style="@style/Text.Body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_s"
@@ -46,20 +46,4 @@
         android:textColor="@color/text_primary"
         android:textStyle="bold"
         tools:text="지도" />
-
-    <!--
-      두 줄 설명. 라벨만으로는 무엇을 하는 곳인지 알기 어렵습니다.
-      네 칸이 나란히 서므로 줄 수를 2로 고정해 타일 높이를 맞춥니다.
-    -->
-    <TextView
-        android:id="@+id/tv_qa_desc"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:gravity="center"
-        android:lineSpacingExtra="1dp"
-        android:lines="2"
-        android:textColor="@color/text_tertiary"
-        android:textSize="10sp"
-        tools:text="명소, 포토존,\n맛집 위치를 한눈에" />
 </LinearLayout>

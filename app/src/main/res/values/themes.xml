@@ -84,6 +84,12 @@
         <item name="cornerSize">@dimen/radius_card</item>
     </style>
 
+    <!-- 테두리 없이 사진만 서는 목록 사진. -->
+    <style name="Shape.Photo" parent="ShapeAppearance.Material3.Corner.Large">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
     <!-- 카드 안에 들어가는 작은 썸네일. 카드보다 덜 둥글어야 안쪽으로 읽힙니다. -->
     <style name="Shape.Thumb" parent="ShapeAppearance.Material3.Corner.Medium">
         <item name="cornerFamily">rounded</item>
@@ -237,55 +243,43 @@
     <!--
         ================= 서체 역할 =================
 
-        한 서체를 제목 전체에 몰아 쓰면 화면이 단조로워지고, 반대로 종류를
-        늘리면 서로 충돌합니다. 크기 단계마다 역할을 나눠 배정했습니다.
-
-          Display      마포백패킹         "정읍 시선"·"저녁 블루아워" 처럼
-                                         화면을 여는 큰 제목. 둥글고 친근해서
-                                         관광 앱의 성격이 드러납니다.
-          Title        마포백패킹         장소명·카드 제목.
-          SectionTitle 이서윤체           소제목. Pretendard 로 두면 본문과 같은
-                                         집안이라 위계가 안 보였습니다.
-          Body/Label   Pretendard        읽는 글과 UI 라벨.
+          Brand        마포백패킹         "정읍 시선" 로고 한 곳.
+          Display 외   Pretendard        제목·소제목·본문·라벨 전부.
           Diary        교보손글씨 2025    사용자가 쓴 글.
           Stamp        그리운 체리한스푼   스탬프·배지 같은 놀이 요소.
 
-        본문에는 디스플레이 서체를 쓰지 않습니다. 큰 글씨 모드에서 긴 문장이
-        오히려 읽기 어려워지기 때문입니다.
+        예전에는 제목(마포백패킹)·소제목(이서윤체)·본문(Pretendard)이 한
+        화면에 섞여 있었습니다. 손글씨가 셋이면 어느 것도 강조로 읽히지
+        않습니다. 위계는 서체가 아니라 굵기와 크기로 만들고, 손글씨는
+        로고와 사용자의 글에만 남깁니다.
     -->
-    <style name="Text.Display" parent="TextAppearance.PicView.HeadlineMedium">
+    <style name="Text.Brand" parent="TextAppearance.PicView.HeadlineMedium">
         <item name="fontFamily">@font/mapo_backpacking</item>
         <item name="android:fontFamily">@font/mapo_backpacking</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">@dimen/text_display</item>
+        <item name="android:textColor">@color/maple_500</item>
+        <item name="android:textSize">24sp</item>
         <item name="android:letterSpacing">-0.01</item>
     </style>
 
-    <!--
-        빛 보고서 제목 — "지금은 야간이에요."
-
-        Display 는 마포백패킹입니다. "정읍 시선" 같은 짧은 이름에는 둥근
-        맛이 살지만, 한 문장을 큰 글씨로 깔면 획이 굵어 뭉치고 관측 결과가
-        아니라 인사말처럼 읽힙니다. 이 자리만 Pretendard 로 바꿉니다.
-        브랜드 이름은 그대로 마포백패킹입니다.
-    -->
-    <style name="Text.Display.Report">
+    <style name="Text.Display" parent="TextAppearance.PicView.HeadlineMedium">
         <item name="fontFamily">@font/pretendard_bold</item>
         <item name="android:fontFamily">@font/pretendard_bold</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">@dimen/text_display</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="Text.Title" parent="TextAppearance.PicView.TitleLarge">
-        <item name="fontFamily">@font/mapo_backpacking</item>
-        <item name="android:fontFamily">@font/mapo_backpacking</item>
+        <item name="fontFamily">@font/pretendard_bold</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">@dimen/text_title</item>
         <item name="android:letterSpacing">-0.015</item>
     </style>
 
     <style name="Text.SectionTitle" parent="TextAppearance.PicView.TitleMedium">
-        <item name="fontFamily">@font/leeseoyun</item>
-        <item name="android:fontFamily">@font/leeseoyun</item>
+        <item name="fontFamily">@font/pretendard_bold</item>
+        <item name="android:fontFamily">@font/pretendard_bold</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">@dimen/text_section</item>
         <item name="android:letterSpacing">-0.01</item>
@@ -306,7 +300,7 @@
     </style>
 
     <style name="Text.Caption" parent="TextAppearance.PicView.BodySmall">
-        <item name="android:textColor">@color/text_tertiary</item>
+        <item name="android:textColor">@color/text_caption</item>
         <item name="android:textSize">@dimen/text_caption</item>
     </style>
 
@@ -401,6 +395,7 @@
         <item name="iconStartPadding">2dp</item>
         <item name="checkedIconVisible">false</item>
         <item name="chipMinHeight">38dp</item>
+        <item name="chipCornerRadius">19dp</item>
         <item name="android:textSize">@dimen/text_body</item>
         <item name="android:textStyle">bold</item>
         <item name="rippleColor">#33B23A1B</item>
@@ -451,8 +446,8 @@
         디스플레이 서체를 써도 읽기 부담이 없습니다.
     -->
     <style name="Button.Primary" parent="Widget.Material3.Button">
-        <item name="fontFamily">@font/mapo_backpacking</item>
-        <item name="android:fontFamily">@font/mapo_backpacking</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
         <item name="android:textSize">@dimen/text_button</item>
         <item name="android:letterSpacing">0</item>
         <item name="android:minHeight">@dimen/touch_target</item>
@@ -504,8 +499,8 @@
     </style>
     <!-- 보조 버튼(지도·촬영 캘린더). 주 버튼과 같은 서체를 씁니다. -->
     <style name="Button.Tonal" parent="Widget.Material3.Button.TonalButton">
-        <item name="fontFamily">@font/mapo_backpacking</item>
-        <item name="android:fontFamily">@font/mapo_backpacking</item>
+        <item name="fontFamily">@font/pretendard_semibold</item>
+        <item name="android:fontFamily">@font/pretendard_semibold</item>
         <item name="android:textSize">@dimen/text_button</item>
         <item name="android:letterSpacing">0</item>
         <item name="android:minHeight">@dimen/touch_target</item>

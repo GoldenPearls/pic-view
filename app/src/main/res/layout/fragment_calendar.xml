@@ -229,7 +229,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_index"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <LinearLayout
                             android:layout_width="wrap_content"
@@ -278,7 +278,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_sun"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <TextView
                             android:id="@+id/tv_stat_sun"
@@ -311,7 +311,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_humidity"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <TextView
                             android:id="@+id/tv_stat_humid"

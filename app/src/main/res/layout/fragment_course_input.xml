@@ -39,7 +39,7 @@
 
                 <TextView
                     android:id="@+id/tv_course_brand"
-                    style="@style/Text.Display"
+                    style="@style/Text.Brand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:background="?attr/selectableItemBackground"
@@ -144,7 +144,7 @@
                             android:layout_height="wrap_content"
                             android:text="●"
                             android:textColor="@color/maple_500"
-                            android:textSize="8sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <TextView
                             android:id="@+id/tv_hero_eyebrow"
