@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.naver.maps.geometry.LatLng
@@ -20,6 +21,7 @@ import com.naver.maps.map.CameraUpdate
 import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.MapFragment
 import com.naver.maps.map.NaverMap
+import com.naver.maps.map.NaverMapOptions
 import com.naver.maps.map.OnMapReadyCallback
 import com.naver.maps.map.overlay.Marker
 import com.naver.maps.map.overlay.Overlay
@@ -50,6 +52,8 @@ import com.youngs.picview.util.distanceKmTo
 import com.youngs.picview.util.canEstimateDrive
 import com.youngs.picview.util.estimateTravelMinutes
 import com.bumptech.glide.Glide
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalTime
@@ -75,6 +79,15 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
     private val markers = mutableListOf<Marker>()
     private var route: PolylineOverlay? = null
     private var hasFittedCamera = false
+
+    private var reloadJob: Job? = null
+    private var reloadCount = 0
+
+    private val spotObserver = Observer<List<SpotItem>> { spots ->
+        allSpots = spots.orEmpty()
+        showStoriesWithSpots()
+        refreshMarkers()
+    }
 
     private var allSpots: List<SpotItem> = emptyList()
     private var selectedStory: SpotStory? = null
@@ -355,14 +368,42 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
         // Follow 로 두면 정읍 밖에서 앱을 열었을 때 촬영지가 하나도 안 보입니다.
         map.locationTrackingMode = LocationTrackingMode.NoFollow
 
-        viewModel.spotData.observe(viewLifecycleOwner) { spots ->
-            allSpots = spots.orEmpty()
-            showStoriesWithSpots()
-            refreshMarkers()
-        }
+        // 지도를 다시 불러오면 여기도 다시 옵니다. 떼었다 붙여야 새 지도에
+        // 핀이 깔리고, 관찰자가 겹치지 않습니다.
+        viewModel.spotData.removeObserver(spotObserver)
+        viewModel.spotData.observe(viewLifecycleOwner, spotObserver)
 
         map.setOnMapClickListener { _, _ ->
             sheetBehavior.state = BottomSheetBehavior.STATE_HIDDEN
+        }
+
+        reloadIfBlank(map)
+    }
+
+    /**
+     * 바탕이 끝내 안 나오면 지도를 다시 불러옵니다.
+     *
+     * 지도 SDK 는 첫 인증을 5초만 기다리고 다시 시도하지 않습니다. 설치하고
+     * 처음 여는데 통신이 느리면 핀만 뜬 빈 지도로 남고, 나갔다 들어와야
+     * 풀립니다. 한 번 성공하면 SDK 가 값을 저장해 두므로 그다음부터는
+     * 여기까지 오지 않습니다.
+     */
+    private fun reloadIfBlank(map: NaverMap) {
+        reloadJob?.cancel()
+        if (reloadCount >= MAX_RELOADS) return
+        reloadJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(BLANK_WAIT_MS)
+            // 보던 위치를 옮긴 뒤라면 그대로 이어 갑니다.
+            if (map.isLoaded || childFragmentManager.isStateSaved) return@launch
+            reloadCount++
+            val camera = map.cameraPosition
+            binding.btnMyLocation.map = null
+            naverMap = null
+            val fresh = MapFragment.newInstance(NaverMapOptions().camera(camera))
+            childFragmentManager.beginTransaction()
+                .replace(R.id.map_view_container, fresh)
+                .commit()
+            fresh.getMapAsync(this@MapFragment)
         }
     }
 
@@ -585,7 +626,14 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        reloadCount = 0
         _binding = null
+    }
+
+    private companion object {
+        /** SDK 의 인증 제한 5초보다 조금 길게. */
+        const val BLANK_WAIT_MS = 7_000L
+        const val MAX_RELOADS = 3
     }
 
 }
