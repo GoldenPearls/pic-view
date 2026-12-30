@@ -36,6 +36,7 @@ import com.youngs.picview.ui.main.MainFragment
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.domain.score.PhotoScoreEngine
 import com.youngs.picview.domain.weather.ApparentTemperature
+import com.youngs.picview.domain.weather.Forecast
 import com.youngs.picview.domain.weather.HourlyTemp
 import com.youngs.picview.data.repository.RegionRepository
 import com.youngs.picview.domain.light.SunCalculator
@@ -680,6 +681,24 @@ class MainActivity : BaseActivity() {
                         )
                     }
                 }
+
+                // 가장 최근 발표. 위의 것은 새벽 발표라 저녁에는 열여덟 시간 묵은
+                // 예보입니다. 2026-12-30 정읍에서 두 발표의 다음 날 비 시작 시각이
+                // 달랐습니다. 기온 곡선은 하루 전체가 필요해 새벽 것을 그대로 씁니다.
+                val latest = Forecast.latestRelease(LocalDateTime.now())
+                val latestForecastAsync = async {
+                    if (latest == fcstDate to fcstTime) return@async null
+                    val grid = centerAsync.await()?.let(WeatherGrid::of) ?: return@async null
+                    retryOrNull("FORECAST_API", attempts = 2) {
+                        RetrofitClient.weatherApiService.getVilageFcst(
+                            serviceKey = BuildConfig.TOUR_API_KEY,
+                            baseDate = latest.first,
+                            baseTime = latest.second,
+                            nx = grid.nx,
+                            ny = grid.ny
+                        )
+                    }
+                }
                 // 1. 날씨
                 val weatherItems =
                     weatherAsync.await()?.response?.body?.items?.item.orEmpty()
@@ -777,8 +796,8 @@ class MainActivity : BaseActivity() {
                 // 오늘 날짜는 base 가 아니라 지금에서 뽑습니다. base 는 00시대에
                 // 하루 전으로 밀리는데, 곡선은 어디까지나 오늘 것이어야 합니다.
                 val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-                val fcstItems = forecastAsync.await()?.response?.body?.items?.item.orEmpty()
-                    .filter { it.fcstDate == todayStr }
+                val allFcstItems = forecastAsync.await()?.response?.body?.items?.item.orEmpty()
+                val fcstItems = allFcstItems.filter { it.fcstDate == todayStr }
 
                 val hourly = fcstItems
                     .filter { it.category == "TMP" }
@@ -790,6 +809,11 @@ class MainActivity : BaseActivity() {
                     .distinctBy { it.hour }
                     .sortedBy { it.hour }
                 viewModel.hourlyTemps.postValue(hourly)
+                val latestItems =
+                    latestForecastAsync.await()?.response?.body?.items?.item.orEmpty()
+                viewModel.forecast.postValue(
+                    Forecast.parse(region.key, allFcstItems + latestItems)
+                )
 
                 // 하늘 상태는 실황(PTY)에 지금 시각 예보(SKY)를 얹어 만듭니다.
                 // 실황에는 구름 양이 없어서 "비는 안 오는데 맑은지 흐린지"를
@@ -818,6 +842,7 @@ class MainActivity : BaseActivity() {
                 viewModel.weatherData.postValue("정보를 불러올 수 없습니다.")
                 viewModel.temperatureC.postValue(null)
                 viewModel.hourlyTemps.postValue(emptyList())
+                viewModel.forecast.postValue(Forecast.parse(region.key, emptyList()))
                 viewModel.skyState.postValue(null)
                 viewModel.feelsLikeC.postValue(null)
                 viewModel.humidityPercent.postValue(null)

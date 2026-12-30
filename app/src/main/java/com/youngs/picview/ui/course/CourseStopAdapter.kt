@@ -108,7 +108,7 @@ class CourseStopAdapter(
             tvStopStay.text = context.getString(
                 R.string.course_stop_stay,
                 stop.arriveAt.format(TIME), stop.leaveAt.format(TIME), stay
-            )
+            ) + stop.sky?.sky?.takeIf { it.falls }?.let { " · ${it.fallName} 예보" }.orEmpty()
 
             // 노드 색 = 그 시간의 빛 색. 타임라인을 훑기만 해도 하루 흐름이 보입니다.
             viewStopNode.background?.mutate()
@@ -126,13 +126,13 @@ class CourseStopAdapter(
             // 날짜 줄이나 목록 끝에서 선이 허공으로 뻗으면 잘린 것처럼 보입니다.
             viewStopLine.isVisible = currentList.getOrNull(position + 1) is CourseRow.Stop
 
-            tvStopPhase.text = "${stop.phase.label} · ${stop.facts.facing.phraseLabel}"
+            tvStopPhase.text = "${stop.phaseLabel} · ${stop.facts.facing.phraseLabel}"
             // 흰 글씨가 얹히므로 같은 계열의 짙은 짝을 씁니다.
             tvStopPhase.background?.mutate()?.setColorFilter(
                 ContextCompat.getColor(context, stop.phase.heroColorRes), PorterDuff.Mode.SRC_IN
             )
 
-            tvStopReason.text = stop.reason
+            tvStopReason.text = stop.note
 
             // 구도는 카메라 오버레이의 세 종류가 아니라 시선 가이드의 열
             // 구도에서 고릅니다. 세 종류로는 "야간 · 문화시설" 세 칸이

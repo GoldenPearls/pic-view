@@ -5,6 +5,7 @@ import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.spot.Facing
 import com.youngs.picview.domain.spot.SpotFacts
 import com.youngs.picview.domain.spot.SpotFactsTable
+import com.youngs.picview.domain.weather.SkyState
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.LatLng
 import com.youngs.picview.util.byBatchim
@@ -24,6 +25,10 @@ import kotlin.math.roundToInt
  *   2. 그 슬롯에 방위가 맞는 스팟을 꽂는다 (일출↔동향, 일몰↔서향)
  *   3. 한낮에는 실내 스팟을 넣어 강한 빛을 피한다
  *   4. 남은 시간을 포토스코어·이동거리 기준으로 채운다
+ *
+ * 그날의 하늘 예보를 알면 규칙 셋이 바뀝니다. 해가 가리는 골든아워는 예약하지
+ * 않고, 비가 오는 시간에는 실내를, 흐린 낮에는 숲과 물을 먼저 봅니다.
+ * 예보는 **순서만** 바꿉니다. 직접 고른 곳을 날씨 때문에 빼지 않습니다.
  *
  * 전부 결정론적 계산입니다. LLM 은 여기서 나온 결과를 설명하는 문장만 씁니다.
  * 그래서 네트워크가 끊기거나 LLM 이 실패해도 코스 자체는 항상 나옵니다.
@@ -51,16 +56,25 @@ object CoursePlanner {
 
         val totalKm = stops.sumOf { it.travelKm }
         return ShootingCourse(stops, sun, request.travelMode, totalKm)
+            .withWeather(request.weather)
     }
 
-    private fun toCandidates(spots: List<SpotItem>, request: CourseRequest): List<Candidate> =
-        spots
+    private fun toCandidates(spots: List<SpotItem>, request: CourseRequest): List<Candidate> {
+        val all = spots
             .mapNotNull { spot ->
                 val coords = LatLng.parseOrNull(spot.mapy, spot.mapx) ?: return@mapNotNull null
                 Candidate(spot = spot, coords = coords, facts = SpotFactsTable.of(spot))
             }
-            .filter { matchesSubjects(it, request.subjects) }
-            .take(CANDIDATE_POOL)
+        val (matching, others) = all.partition { matchesSubjects(it, request.subjects) }
+
+        // "풍경"만 고르면 후보에 실내가 하나도 없어 비를 피할 곳이 없습니다.
+        // 비 오는 시간에만 쓸 전시관을 따로 얹어 둡니다. 맛집은 얹지 않습니다.
+        val shelters = if (request.weather == null || matching.isEmpty()) emptyList() else others
+            .filter { it.spot.contentTypeId == TYPE_CULTURE && it.facts.indoorOption }
+            .take(SHELTER_POOL)
+            .map { it.copy(shelterOnly = true) }
+        return matching.take(CANDIDATE_POOL) + shelters
+    }
 
     // ───────────────────── 1. 골든아워 앵커 ─────────────────────
 
@@ -78,6 +92,8 @@ object CoursePlanner {
 
         sun.upcomingGoldenWindows(request.startTime)
             .filter { it.peak >= request.startTime && it.peak <= request.endTime }
+            // 해가 구름에 가린다는 예보면 자리를 떼어 두지 않습니다.
+            .filter { request.weather?.hidesSun(it.start, it.end) != true }
             .forEach { window ->
                 val preferred = when (window.phase) {
                     LightPhase.SUNRISE -> Facing.EAST
@@ -85,7 +101,7 @@ object CoursePlanner {
                 }
 
                 val pick = candidates
-                    .filter { it.spot.contentId !in used }
+                    .filter { it.spot.contentId !in used && !it.shelterOnly }
                     // 방위가 맞는 곳 → 그 시간대가 최적인 곳 → 점수 높은 곳 순
                     .sortedWith(
                         compareByDescending<Candidate> { it.facts.facing == preferred }
@@ -209,11 +225,15 @@ object CoursePlanner {
                 val leaveAt = arriveAt + stayOf(candidate, request)
                 val onward = anchor
                     ?.let { travelBetween(candidate, it.candidate, request).minutes } ?: 0
-                arriveAt < end && leaveAt + onward <= slotEnd + STAY_TOLERANCE
+                arriveAt < end && leaveAt + onward <= slotEnd + STAY_TOLERANCE &&
+                    (!candidate.shelterOnly || isShelterAt(candidate, arriveAt, request))
             }
             .sortedWith(
-                // 1) 지금 빛에 맞는가 (한낮엔 실내, 그 외엔 야외)
-                compareByDescending<Candidate> { fitsPhase(it.facts, phase) }
+                // 1) 지금 빛과 하늘에 맞는가 (한낮엔 실내, 그 외엔 야외, 비 오면 실내)
+                compareByDescending<Candidate> {
+                    val travel = travelBetween(previous, it, request).minutes
+                    fitness(it, cursor + travel, travel, phase, request)
+                }
                     // 2) 직전과 같은 카테고리는 뒤로 미룹니다.
                     //    이게 없으면 한낮에 음식점·찻집만 세 곳 연속으로 붙어서
                     //    출사 코스가 아니라 카페 투어가 됩니다.
@@ -258,7 +278,7 @@ object CoursePlanner {
 
         val pick = toCandidates(spots, request)
             .filter { it.spot.contentId !in taken }
-            .filter { !old.isHighlight || it.facts.facing != Facing.INDOOR }
+            .filter { !old.isHighlight || (it.facts.facing != Facing.INDOOR && !it.shelterOnly) }
             .mapNotNull { candidate ->
                 val travel = travelBetween(from, candidate, request)
                 val departAt = (before?.leaveAt ?: request.startTime).minuteOfDay()
@@ -269,10 +289,14 @@ object CoursePlanner {
                 if (stay < MIN_SLOT_MINUTES) null else Option(candidate, travel, onward, arriveAt, stay)
             }
             .filter { !old.isHighlight || course.sun.phaseAt(it.arriveAt.toTime()) == old.phase }
+            .filter { !it.candidate.shelterOnly || isShelterAt(it.candidate, it.arriveAt, request) }
             .sortedWith(
                 compareByDescending<Option> {
-                    if (old.isHighlight) it.candidate.facts.facing == old.facts.facing
-                    else fitsPhase(it.candidate.facts, old.phase)
+                    if (old.isHighlight) {
+                        if (it.candidate.facts.facing == old.facts.facing) 1 else 0
+                    } else {
+                        fitness(it.candidate, it.arriveAt, it.travel.minutes, old.phase, request)
+                    }
                 }
                     // 오는 길과 다음으로 가는 길을 함께 봅니다. 첫 정거장은 오는 길이 0 이라
                     // 이것만 보면 동선 밖 먼 곳을 권합니다.
@@ -318,10 +342,51 @@ object CoursePlanner {
             stop.copy(travelMinutes = travel.minutes, travelKm = travel.km)
         }
         return copy(stops = linked, totalDistanceKm = linked.sumOf { it.travelKm })
+            .withWeather(request.weather)
     }
 
     private fun CourseStop.toCandidate(): Candidate? =
         LatLng.parseOrNull(spot.mapy, spot.mapx)?.let { Candidate(spot, it, facts) }
+
+    // ───────────────────── 하늘 예보 ─────────────────────
+
+    /** 그곳에 머무는 동안의 하늘. 모르면 null 입니다. */
+    private fun skyDuring(candidate: Candidate, arriveAt: Int, request: CourseRequest): SkyState? =
+        request.weather
+            ?.during(arriveAt.toTime(), (arriveAt + stayOf(candidate, request)).toTime())?.sky
+
+    /** 비를 피해 들어갈 만한 때인지. 전시관은 저녁이면 닫습니다. */
+    private fun isShelterAt(candidate: Candidate, arriveAt: Int, request: CourseRequest): Boolean =
+        candidate.facts.indoorOption &&
+            skyDuring(candidate, arriveAt, request)?.isWet == true &&
+            (candidate.spot.contentTypeId == TYPE_FOOD || arriveAt in SHELTER_HOURS)
+
+    /**
+     * 그 시각의 빛과 하늘에 얼마나 맞는지. 클수록 먼저 봅니다.
+     *
+     * 예보를 모르거나 하늘이 열려 있으면 빛만 봅니다.
+     */
+    private fun fitness(
+        candidate: Candidate,
+        arriveAt: Int,
+        travelMinutes: Int,
+        phase: LightPhase,
+        request: CourseRequest
+    ): Int {
+        val byLight = if (fitsPhase(candidate.facts, phase)) 1 else 0
+        val sky = skyDuring(candidate, arriveAt, request) ?: return byLight
+        return when {
+            sky.isWet -> if (isShelterAt(candidate, arriveAt, request)) 1 else 0
+            !sky.hidesSun || !phase.isDaylight -> byLight
+            candidate.facts.facing == Facing.INDOOR -> 0
+            // 흐린 날 좋은 곳이라도 한참 돌아가게 하지는 않습니다. 사진이 없는 곳은
+            // 어떤 곳인지 보여 줄 수 없어 앞세우지 않습니다.
+            SpotFactsTable.overcastNote(candidate.spot) != null &&
+                candidate.spot.imageUrl.isNotBlank() &&
+                travelMinutes <= OVERCAST_DETOUR_MINUTES -> 2
+            else -> 1
+        }
+    }
 
     /** 이 스팟이 지금 빛에 어울리는지. */
     private fun fitsPhase(facts: SpotFacts, phase: LightPhase): Boolean = when {
@@ -424,12 +489,24 @@ object CoursePlanner {
     /** 이 단위 안의 이동 시간 차이는 같은 거리로 봅니다(분). */
     private const val NEAR_STEP_MINUTES = 10
 
+    /** 흐린 날 숲과 물을 찾아 이만큼까지는 돌아갑니다(분). */
+    private const val OVERCAST_DETOUR_MINUTES = 40
+
+    /** 비를 피해 전시관에 닿아도 되는 시각. 대개 18시에 닫습니다. */
+    private val SHELTER_HOURS = 9 * 60..16 * 60 + 30
+
+    private const val SHELTER_POOL = 15
+    private const val TYPE_CULTURE = "14"
+    private const val TYPE_FOOD = "39"
+
     private const val LAST_MINUTE = 23 * 60 + 59
 
     private data class Candidate(
         val spot: SpotItem,
         val coords: LatLng,
-        val facts: SpotFacts
+        val facts: SpotFacts,
+        /** 고른 피사체는 아니지만 비 오는 시간에만 넣을 수 있는 실내인지. */
+        val shelterOnly: Boolean = false
     )
 
     private data class Anchor(

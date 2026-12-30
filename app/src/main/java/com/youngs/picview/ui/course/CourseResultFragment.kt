@@ -95,6 +95,14 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
         binding.btnResultBack.setOnClickListener { parentFragmentManager.popBackStack() }
         binding.btnResultShare.setOnClickListener { share() }
 
+        mainViewModel.forecast.observe(viewLifecycleOwner) {
+            courseViewModel.forecast = it
+            // 저장한 코스를 아직 읽는 중이면 앞서 보던 코스가 잠깐 비칩니다.
+            if (observing) courseViewModel.course.value?.let { course ->
+                render(course, courseViewModel.planDate)
+            }
+        }
+
         val courseId = savedCourseId
         if (courseId != null) showSavedCourse(courseId) else showGeneratedCourse()
     }
@@ -121,6 +129,9 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
 
     /** 저장 버튼과 저장 결과 토스트. 방금 만든 코스와 다시 짠 저장 코스가 함께 씁니다. */
     private var saveWired = false
+
+    /** 이 화면의 코스가 ViewModel 에 올라와 있는지. */
+    private var observing = false
 
     private fun wireSaveButton() {
         if (saveWired) return
@@ -189,6 +200,7 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
      */
     private fun observeCourse(savedTitle: String?) {
         var emissions = 0
+        observing = true
 
         courseViewModel.course.observe(viewLifecycleOwner) { course ->
             course ?: return@observe
@@ -248,7 +260,18 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
 
     // ─────────────────── 공통 렌더 ───────────────────
 
-    private fun render(course: ShootingCourse, date: java.time.LocalDate) {
+    private fun render(planned: ShootingCourse, date: java.time.LocalDate) {
+        // 저장한 코스에는 예보가 없습니다. 열 때마다 그날의 새 예보를 붙입니다.
+        val course = planned.withWeather(
+            courseViewModel.weatherOn(date, planned.stops.map { it.spot })
+        )
+        val weather = weatherLine(
+            requireContext(), course, date, courseViewModel.forecast,
+            saved = savedCourseId != null
+        )
+        binding.tvResultWeather.isVisible = weather != null
+        binding.tvResultWeather.text = weather
+
         // 하루를 넘기는 코스만 날짜 줄을 둡니다. "둘째 날 06시"와 "첫날 06시"가
         // 같은 줄로 보이지 않게요. 하루짜리는 맨 위 날짜 알약이 이미 말합니다.
         val rows = CourseStopAdapter.rowsOf(course.stops, date).let { all ->

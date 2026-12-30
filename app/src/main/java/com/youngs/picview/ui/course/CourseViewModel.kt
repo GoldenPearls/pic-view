@@ -14,6 +14,9 @@ import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.TemplateNarrator
 import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
+import com.youngs.picview.domain.region.placeRegion
+import com.youngs.picview.domain.weather.DayForecast
+import com.youngs.picview.domain.weather.Forecast
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.LatLng
 import com.youngs.picview.util.UserLocation
@@ -71,6 +74,22 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var lastSpots: List<SpotItem> = emptyList()
     private var lastRequest: CourseRequest? = null
+
+    /**
+     * 고른 지역의 예보. 화면이 받는 대로 넘겨 줍니다.
+     *
+     * 이미 짠 코스의 장소는 바꾸지 않습니다. 보고 있는 동안 정거장이 저절로
+     * 바뀌면 안 됩니다. 다음에 바꾸거나 다시 짤 때부터 씁니다.
+     */
+    var forecast: Forecast = Forecast.NONE
+        set(value) {
+            field = value
+            lastRequest = lastRequest?.copy(weather = weatherOn(planDate, lastSpots))
+        }
+
+    /** 이 장소들이 있는 지역의 그날 예보. 다른 지역이거나 먼 날이면 null 입니다. */
+    fun weatherOn(date: java.time.LocalDate, spots: List<SpotItem>): DayForecast? =
+        spots.firstOrNull()?.let { forecast.on(date, it.placeRegion().key) }
 
     /** 결과 화면에서 날짜·시각을 고칠 수 있는 상태인지. 저장된 코스는 불가. */
     val canReschedule: Boolean get() = lastRequest != null
@@ -290,7 +309,8 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 endTime = end,
                 travelMode = course.travelMode,
                 maxStops = course.stops.size.coerceAtLeast(1),
-                origin = origin
+                origin = origin,
+                weather = weatherOn(date, lastSpots)
             )
         }
 
@@ -395,7 +415,10 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 .takeIf { it > startAt } ?: java.time.LocalTime.of(23, 30)
 
             _rescheduling.value = false
-            plan(spots, sun, base.copy(startTime = startAt, endTime = end), date)
+            val next = base.copy(
+                startTime = startAt, endTime = end, weather = weatherOn(date, spots)
+            )
+            plan(spots, sun, next, date)
         }
     }
 

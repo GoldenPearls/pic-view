@@ -38,10 +38,13 @@ class CoursePreviewAdapter(
             tvStopArrive.text = stop.arriveAt.format(HOUR_MINUTE)
             tvStopArrive.setTextColor(ContextCompat.getColor(context, stop.phase.colorRes))
             tvStopTitle.text = stop.spot.title
+            val light = listOfNotNull(
+                stop.phaseLabel, stop.sky?.sky?.takeIf { it.falls }?.fallName
+            ).joinToString(" · ")
             tvStopNote.text = if (stop.travelMinutes > 0) {
-                context.getString(R.string.course_stop_travel, stop.phase.label, stop.travelMinutes)
+                context.getString(R.string.course_stop_travel, light, stop.travelMinutes)
             } else {
-                stop.phase.label
+                light
             }
 
             Glide.with(ivStopImage)

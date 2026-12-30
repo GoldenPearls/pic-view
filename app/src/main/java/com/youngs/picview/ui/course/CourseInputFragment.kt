@@ -135,6 +135,12 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         }
         mainViewModel.spotData.observe(viewLifecycleOwner) { resetPreview() }
 
+        // 예보는 촬영지보다 늦게 옵니다. 도착하면 그 하늘에 맞춰 다시 짭니다.
+        mainViewModel.forecast.observe(viewLifecycleOwner) {
+            courseViewModel.forecast = it
+            resetPreview()
+        }
+
         // 위치가 뒤늦게 잡히면 첫 곳까지 가는 시간을 넣어 다시 짭니다.
         // 지도가 위치를 자주 갱신하므로 크게 움직였을 때만 합니다.
         UserLocation.latLng.observe(viewLifecycleOwner) { here ->
@@ -621,7 +627,17 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         course?.let { view.tvPreviewSummary.text = previewSummary(it) }
         // 담은 곳으로만 짤 때 "다른 코스"는 남은 한두 곳짜리 조각이 됩니다.
         view.tvOtherCourse.isInvisible = courseViewModel.pickedCount > 0 || stops.isEmpty()
+        renderWeather(course)
         renderGoldenHint(course)
+    }
+
+    /** 가려는 날, 코스를 도는 시간의 하늘 한 줄. */
+    private fun renderWeather(course: ShootingCourse?) {
+        val line = course?.takeIf { !it.isEmpty }?.let {
+            weatherLine(requireContext(), it, tripDate, courseViewModel.forecast, saved = false)
+        }
+        binding.tvPreviewWeather.isVisible = line != null
+        binding.tvPreviewWeather.text = line
     }
 
     /**
@@ -661,14 +677,27 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         val start = startTime()
         view.rowGoldenHint.isVisible = false
         if (course == null || course.goldenStops.isNotEmpty() || sunset == null) return
+        // 구름에 가릴 노을을 위해 시간을 늘리라고 하지 않습니다.
+        val hidden = sun.upcomingGoldenWindows(LocalTime.MIN).lastOrNull()
+            ?.let { course.weather?.hidesSun(it.start, it.end) } == true
+        if (hidden && start <= sunset) return
 
         if (start > sunset) {
             if (tripDate != LocalDate.now()) return
             val tomorrow = LocalDate.now().plusDays(1)
             val sunrise = CurrentRegion.value.center
                 ?.let { SunCalculator.at(it, tomorrow) }?.sunrise ?: return
+            val sky = courseViewModel.weatherOn(tomorrow, course.stops.map { it.spot })
+                ?.takeIf { it.hidesSun(sunrise, sunrise.plusMinutes(59)) }?.at(sunrise)?.sky
             showGoldenHint(
-                getString(R.string.course_golden_tomorrow, sunrise.format(HOUR_MINUTE)),
+                if (sky == null) {
+                    getString(R.string.course_golden_tomorrow, sunrise.format(HOUR_MINUTE))
+                } else {
+                    getString(
+                        R.string.course_golden_tomorrow_hidden,
+                        if (sky.falls) sky.fallName else sky.label
+                    )
+                },
                 R.string.course_golden_tomorrow_action
             ) {
                 // 해 뜨는 순간이 골든아워의 시작이라 조금 앞서 닿게 합니다.
@@ -756,7 +785,10 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
                 courseViewModel.pickedCount
             ),
             stayFactor = stayFactor(),
-            origin = departurePoint()
+            origin = departurePoint(),
+            weather = courseViewModel.weatherOn(
+                tripDate, courseViewModel.poolFor(mainViewModel.spotData.value.orEmpty())
+            )
         )
     }
 

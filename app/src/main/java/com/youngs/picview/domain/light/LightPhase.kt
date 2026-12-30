@@ -89,6 +89,10 @@ enum class LightPhase(
             NIGHT -> "점광원과 하늘빛"
         }
 
+    /** 해가 떠 있는 구간인지. 구름이 빛을 바꾸는 것은 이때뿐입니다. */
+    val isDaylight: Boolean
+        get() = isGolden || this == MORNING || this == MIDDAY || this == AFTERNOON
+
     /** 골든아워인지. 포토스코어 가산에 씁니다. */
     val isGolden: Boolean
         get() = this == SUNRISE || this == SUNSET

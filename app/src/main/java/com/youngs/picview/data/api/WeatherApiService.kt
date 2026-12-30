@@ -27,7 +27,8 @@ interface WeatherApiService {
     ): WeatherResponse
 
     /**
-     * 단기예보. 시간대별 기온(TMP) 을 받아 오늘의 기온 곡선을 그리는 데 씁니다.
+     * 단기예보. 오늘의 기온 곡선(TMP)과, 사흘 뒤까지의 하늘·비 예보
+     * (SKY·PTY·POP)에 씁니다. 코스가 가려는 날의 하늘에 맞춰집니다.
      *
      * 실황(getUltraSrtNcst)은 **지금 한 시점**만 줍니다. "몇 시에 나가면
      * 시원한가" 는 실황으로 답할 수 없어서 예보가 따로 필요합니다.
@@ -36,13 +37,14 @@ interface WeatherApiService {
      * 그날 03시부터 사흘치를 담고 있어 하루 곡선을 한 번에 얻을 수 있습니다.
      *
      * numOfRows 를 크게 잡습니다. 한 시각마다 12개 항목(TMP·SKY·POP…)이
-     * 붙어서, 하루치 TMP 만 챙기려 해도 그 12배를 받아야 합니다.
+     * 붙어 사흘치가 1,000줄 남짓입니다(2026-12-30 확인: 17시 발표가 1,052줄).
+     * 모자라면 먼 날부터 말없이 잘립니다.
      */
     @GET("1360000/VilageFcstInfoService_2.0/getVilageFcst")
     suspend fun getVilageFcst(
         @Query("serviceKey") serviceKey: String,
         @Query("pageNo") pageNo: Int = 1,
-        @Query("numOfRows") numOfRows: Int = 300,
+        @Query("numOfRows") numOfRows: Int = 1500,
         @Query("dataType") dataType: String = "JSON",
         @Query("base_date") baseDate: String,
         @Query("base_time") baseTime: String = "0200",

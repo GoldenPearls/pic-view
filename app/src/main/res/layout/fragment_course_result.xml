@@ -104,6 +104,18 @@
                     android:textSize="15sp"
                     tools:text="내장산의 일몰 골든아워에 맞춰 동선을 짰어요." />
 
+                <!-- 그날의 하늘. 짠 까닭 바로 아래에 둡니다. -->
+                <TextView
+                    android:id="@+id/tv_result_weather"
+                    style="@style/Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:textColor="@color/text_secondary"
+                    android:visibility="gone"
+                    tools:text="15시부터 비 예보(60%) · 노을은 기대하기 어려워요"
+                    tools:visibility="visible" />
+
                 <com.youngs.picview.ui.course.CourseLightBar
                     android:id="@+id/view_result_light"
                     android:layout_width="match_parent"

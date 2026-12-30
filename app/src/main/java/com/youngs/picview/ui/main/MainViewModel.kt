@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.score.PhotoScore
+import com.youngs.picview.domain.weather.Forecast
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.CurrentRegion
 import java.time.LocalDate
@@ -44,6 +45,9 @@ class MainViewModel : ViewModel() {
      * 그려지지 않습니다.
      */
     val hourlyTemps = MutableLiveData<List<com.youngs.picview.domain.weather.HourlyTemp>>(emptyList())
+
+    /** 고른 지역의 사흘치 하늘. 코스가 가려는 날의 것을 꺼내 씁니다. */
+    val forecast = MutableLiveData(Forecast.NONE)
 
     val isLoading = MutableLiveData<Boolean>(true)
 
@@ -84,6 +88,7 @@ class MainViewModel : ViewModel() {
         humidityPercent.value = null
         skyState.value = null
         hourlyTemps.value = emptyList()
+        forecast.value = Forecast.NONE
         setQuery("")
     }
 

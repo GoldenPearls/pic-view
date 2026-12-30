@@ -342,6 +342,19 @@
                     android:paddingHorizontal="@dimen/space_l"
                     tools:text="3곳 · 3시간 50분 · 골든아워 16:26~17:26" />
 
+                <!-- 가려는 날의 하늘. 모르는 날은 모른다고 말합니다. -->
+                <TextView
+                    android:id="@+id/tv_preview_weather"
+                    style="@style/Text.Caption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_xs"
+                    android:paddingHorizontal="@dimen/space_l"
+                    android:textColor="@color/text_primary"
+                    android:visibility="gone"
+                    tools:text="15시부터 비 예보(60%) · 노을은 기대하기 어려워요"
+                    tools:visibility="visible" />
+
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rv_course_preview"
                     android:layout_width="match_parent"

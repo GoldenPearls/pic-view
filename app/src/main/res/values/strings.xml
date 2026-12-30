@@ -170,6 +170,11 @@
     <string name="course_golden_extend">%1$s 일몰(%2$s) 빛까지 담아요</string>
     <string name="course_golden_extend_action">늘리기</string>
     <string name="course_golden_tomorrow">오늘 골든아워는 끝났어요. 내일 일출은 %1$s</string>
+    <string name="course_golden_tomorrow_hidden">오늘 골든아워는 끝났어요. 내일 일출 때는 %1$s 예보예요</string>
+    <string name="course_weather_far">아직 예보가 없어요. 날짜가 가까워지면 하늘에 맞춰 드려요</string>
+    <string name="course_weather_failed">날씨 예보를 불러오지 못해 빛만 보고 짰어요</string>
+    <string name="course_weather_failed_saved">날씨 예보를 불러오지 못했어요</string>
+    <string name="course_weather_other_region">%1$s 지역으로 바꾸면 예보를 볼 수 있어요</string>
     <string name="course_golden_tomorrow_action">내일로</string>
     <string name="course_upcoming_plan">다가오는 출사 · %1$s</string>
     <string name="course_stop_travel">%1$s · 이동 %2$d분</string>

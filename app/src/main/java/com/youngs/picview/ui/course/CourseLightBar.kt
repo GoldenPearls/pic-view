@@ -77,7 +77,10 @@ class CourseLightBar @JvmOverloads constructor(
             val next = phaseAt(course, minute)
             if (next == phase && minute < to) continue
             fill.color = ContextCompat.getColor(context, phase.colorRes)
-            fill.alpha = if (phase.isGolden) 255 else SOFT_ALPHA
+            // 구름에 가리는 골든아워는 진하게 칠하지 않습니다.
+            val lit = phase.isGolden && course.weather
+                ?.hidesSun(timeOf(start), timeOf(minute)) != true
+            fill.alpha = if (lit) 255 else SOFT_ALPHA
             canvas.drawRect(x(start), rect.top, x(minute), rect.bottom, fill)
             start = minute
             phase = next
@@ -93,7 +96,9 @@ class CourseLightBar @JvmOverloads constructor(
     }
 
     private fun phaseAt(course: ShootingCourse, minute: Int): LightPhase =
-        course.sun.phaseAt(LocalTime.of(minute / 60, minute % 60))
+        course.sun.phaseAt(timeOf(minute))
+
+    private fun timeOf(minute: Int): LocalTime = LocalTime.of(minute / 60, minute % 60)
 
     private fun LocalTime.minute(): Int = hour * 60 + getMinute()
 

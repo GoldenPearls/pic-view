@@ -146,6 +146,31 @@ object SpotFactsTable {
         listOf("VE03") to PARK
     )
 
+    /**
+     * 흐린 날이 오히려 좋은 곳(숲·계곡·폭포·정원)이면 그 까닭, 아니면 null.
+     *
+     * 해가 나면 나뭇잎 그늘과 흰 물줄기의 밝기 차가 커집니다. 흐리면 그 차이가
+     * 줄어 잎의 색과 물의 결이 함께 담깁니다.
+     */
+    fun overcastNote(spot: SpotItem): String? = OVERCAST.firstOrNull { (names, codes, _) ->
+        names.any { spot.title.endsWith(it) } || codes.any { spot.classCode.startsWith(it) }
+    }?.third
+
+    private val OVERCAST: List<Triple<List<String>, List<String>, String>> = listOf(
+        Triple(
+            listOf("폭포", "계곡"), listOf("NA0103", "NA0104"),
+            "흐린 날은 흰 물줄기가 하얗게 날아가지 않아 물결이 곱게 담겨요"
+        ),
+        Triple(
+            listOf("숲", "숲길", "휴양림", "수목원"), listOf("NA0102", "NA0406"),
+            "흐린 날의 숲은 얼룩진 그늘이 없어 잎의 색이 고르게 담겨요"
+        ),
+        Triple(
+            listOf("정원"), listOf("NA0407"),
+            "흐린 날은 그늘이 옅어 정원의 색이 고르게 담겨요"
+        )
+    )
+
     fun of(spot: SpotItem): SpotFacts =
         of(spot.title, spot.contentTypeId, spot.classCode, spot.regionPack())
 
