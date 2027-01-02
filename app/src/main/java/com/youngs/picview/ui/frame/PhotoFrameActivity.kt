@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
@@ -25,12 +26,16 @@ import com.youngs.picview.databinding.ActivityPhotoFrameBinding
 import com.youngs.picview.domain.frame.FourCutComposer
 import com.youngs.picview.domain.frame.FrameArtwork
 import com.youngs.picview.domain.frame.FrameTheme
+import com.youngs.picview.domain.frame.FrameThemes
+import com.youngs.picview.domain.region.PlaceRegion
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.domain.frame.PolaroidComposer
 import com.google.android.material.snackbar.Snackbar
 import com.google.gson.Gson
 import com.youngs.picview.ui.palette.ColorPaletteActivity
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.MediaStoreSaver
+import com.youngs.picview.util.uprighted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,11 +45,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 정읍의 순간을 담다 — 포토 프레임.
+ * 여행의 순간을 담다 — 포토 프레임.
  *
- * 찍은 사진에 정읍 테마 프레임을 입혀 저장·공유합니다. 출사 앱에서 사진은
+ * 찍은 사진에 그 지역의 테마 프레임을 입혀 저장·공유합니다. 출사 앱에서 사진은
  * 찍고 끝이 아니라 남에게 보여 주는 것으로 마무리되는데, 그때 "어디서 찍었는지"가
- * 사진에 같이 붙어야 정읍이 알려집니다. 그래서 프레임에 장소명과 날짜를 넣습니다.
+ * 사진에 같이 붙어야 그곳이 알려집니다. 그래서 프레임에 장소명과 날짜를 넣습니다.
  *
  * 두 모드가 있습니다.
  *  - 사진 프레임 : 정사각 폴라로이드 한 장 ([PolaroidComposer])
@@ -59,6 +64,8 @@ class PhotoFrameActivity : AppCompatActivity() {
         const val EXTRA_PHOTO_URI = "PHOTO_URI"
         const val EXTRA_PLACE = "PLACE"
         const val EXTRA_TAKEN_AT = "TAKEN_AT"
+        private const val EXTRA_REGION_KEY = "REGION_KEY"
+        private const val EXTRA_REGION_NAME = "REGION_NAME"
 
         /** 원본을 이보다 크게 읽지 않습니다. 네 장까지 들고 있어야 해서요. */
         private const val MAX_SIDE = 2048
@@ -67,11 +74,14 @@ class PhotoFrameActivity : AppCompatActivity() {
             context: android.content.Context,
             photoUri: Uri,
             place: String,
-            takenAt: Long
+            takenAt: Long,
+            region: PlaceRegion
         ) = Intent(context, PhotoFrameActivity::class.java).apply {
             putExtra(EXTRA_PHOTO_URI, photoUri.toString())
             putExtra(EXTRA_PLACE, place)
             putExtra(EXTRA_TAKEN_AT, takenAt)
+            putExtra(EXTRA_REGION_KEY, region.key)
+            putExtra(EXTRA_REGION_NAME, region.name)
         }
     }
 
@@ -80,7 +90,17 @@ class PhotoFrameActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPhotoFrameBinding
 
     private var mode = Mode.SINGLE
-    private var theme: FrameTheme = FrameTheme.MAPLE
+
+    /** 사진을 찍은 지역. 모르거나 다른 앱에서 공유받은 사진이면 지금 고른 지역으로 봅니다. */
+    private val region: PlaceRegion by lazy {
+        val key = intent.getStringExtra(EXTRA_REGION_KEY).orEmpty()
+        val name = intent.getStringExtra(EXTRA_REGION_NAME).orEmpty()
+        if (key.isBlank() && name.isBlank()) PlaceRegion.of(CurrentRegion.value)
+        else PlaceRegion(key, name)
+    }
+
+    private val themes by lazy { FrameThemes.forRegion(region.key) }
+    private val theme: FrameTheme get() = adapter.selectedTheme
 
     /** 사진 프레임(한 장) 모드의 원본. */
     private var source: Bitmap? = null
@@ -154,11 +174,15 @@ class PhotoFrameActivity : AppCompatActivity() {
         }
     }
 
+    private val imageOnly =
+        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+
     /** 네컷 모드에서 사진 네 장 고르기. 네 장 넘게 고르면 앞의 넷만 씁니다. */
     private val pickMultiple = registerForActivityResult(
-        ActivityResultContracts.GetMultipleContents()
+        ActivityResultContracts.PickMultipleVisualMedia(4)
     ) { uris ->
-        if (uris.isNullOrEmpty()) return@registerForActivityResult
+        if (uris.isEmpty()) return@registerForActivityResult
+        uris.take(4).forEach(::keepAccess)
         lifecycleScope.launch {
             val loaded = uris.take(4).mapNotNull { decode(it) }
             if (loaded.isEmpty()) return@launch
@@ -173,17 +197,30 @@ class PhotoFrameActivity : AppCompatActivity() {
 
     /** 네컷의 빈 칸 하나를 눌러 그 칸에 넣을 사진 고르기. */
     private val pickForSlot = registerForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         val slot = pendingSlot
         pendingSlot = -1
         if (uri == null || slot !in fourPhotos.indices) return@registerForActivityResult
+        keepAccess(uri)
         lifecycleScope.launch {
             val bitmap = decode(uri) ?: return@launch
             fourPhotos[slot] = bitmap
             fourUris[slot] = uri.toString()
             fourCrops[slot] = null
             renderPreview()
+        }
+    }
+
+    /**
+     * 앱을 다시 켠 뒤에도 이 사진을 읽을 수 있게 해 둡니다.
+     *
+     * 고른 사진의 읽기 권한은 원래 앱이 꺼지면 사라집니다. 그러면 저장해 둔
+     * 네컷을 다시 열 때 칸이 모두 비어 버립니다.
+     */
+    private fun keepAccess(uri: Uri) {
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
@@ -216,11 +253,11 @@ class PhotoFrameActivity : AppCompatActivity() {
         binding.btnFrameColor.setOnClickListener {
             // 사진을 갈아 끼웠으면 그 사진에 색을 입혀야 합니다. 처음 들어온
             // 주소를 고정해 두면 바꾼 사진이 첫 사진의 색감본으로 되돌아갑니다.
-            colorFilter.launch(ColorPaletteActivity.intent(this, sourceUri ?: uri))
+            colorFilter.launch(ColorPaletteActivity.intent(this, sourceUri ?: uri, region.key))
         }
         binding.btnFramePick.setOnClickListener {
             if (mode == Mode.SINGLE) pickSingle.launch("image/*")
-            else pickMultiple.launch("image/*")
+            else pickMultiple.launch(imageOnly)
         }
         placeName = intent.getStringExtra(EXTRA_PLACE)
         binding.btnFramePlace.setOnClickListener { showPlaceDialog() }
@@ -284,7 +321,7 @@ class PhotoFrameActivity : AppCompatActivity() {
         val slot = slotAt(lastTapX, lastTapY) ?: return
         if (fourPhotos[slot] == null) {
             pendingSlot = slot
-            pickForSlot.launch("image/*")
+            pickForSlot.launch(imageOnly)
         } else {
             adjustFourCut(slot)
         }
@@ -302,7 +339,7 @@ class PhotoFrameActivity : AppCompatActivity() {
     }
 
     private fun fourWindow(index: Int): RectF =
-        artworkCache.getOrPut(theme to Mode.FOUR_CUT) { FrameArtwork.fourCut(this, theme) }
+        artworkCache.getOrPut(theme to Mode.FOUR_CUT) { FrameArtwork.load(this, theme.fourCut) }
             ?.windows?.getOrNull(index) ?: FourCutComposer.slotWindow(index)
 
     private fun adjustFourCut(index: Int) {
@@ -312,7 +349,7 @@ class PhotoFrameActivity : AppCompatActivity() {
 
     /** 지금 프레임의 사진 창 비율(가로/세로). 아트워크가 있으면 그 창, 없으면 기본 창. */
     private fun singleWindowAspect(): Float {
-        val window = artworkCache.getOrPut(theme to Mode.SINGLE) { FrameArtwork.single(this, theme) }
+        val window = artworkCache.getOrPut(theme to Mode.SINGLE) { FrameArtwork.load(this, theme.single) }
             ?.windows?.firstOrNull() ?: PolaroidComposer.defaultWindow
         return window.width() / window.height()
     }
@@ -396,8 +433,7 @@ class PhotoFrameActivity : AppCompatActivity() {
     private lateinit var adapter: FrameSwatchAdapter
 
     private fun setupSwatches() {
-        adapter = FrameSwatchAdapter { picked ->
-            theme = picked
+        adapter = FrameSwatchAdapter(themes) {
             updatePlaceButton()
             renderPreview()
         }
@@ -410,7 +446,7 @@ class PhotoFrameActivity : AppCompatActivity() {
      */
     private fun updatePlaceButton() {
         val drawsPlace = mode == Mode.SINGLE &&
-            artworkCache.getOrPut(theme to Mode.SINGLE) { FrameArtwork.single(this, theme) } == null
+            artworkCache.getOrPut(theme to Mode.SINGLE) { FrameArtwork.load(this, theme.single) } == null
         binding.btnFramePlace.isVisible = drawsPlace
     }
 
@@ -458,7 +494,7 @@ class PhotoFrameActivity : AppCompatActivity() {
                     it, null,
                     BitmapFactory.Options().apply { inSampleSize = sample }
                 )
-            }
+            }?.uprighted(contentResolver, uri)
         }.getOrNull()
     }
 
@@ -505,7 +541,7 @@ class PhotoFrameActivity : AppCompatActivity() {
         val key = sourceUri?.toString() ?: return
         val draft = FrameDraft(
             mode = mode.name,
-            theme = theme.name,
+            theme = theme.id,
             place = placeName,
             singleCrop = singleCrop?.toList(),
             slots = fourUris.toList(),
@@ -518,10 +554,9 @@ class PhotoFrameActivity : AppCompatActivity() {
         val json = AppPrefs.frameDraft(this, uri.toString()) ?: return
         val draft = runCatching { Gson().fromJson(json, FrameDraft::class.java) }.getOrNull() ?: return
 
-        runCatching { FrameTheme.valueOf(draft.theme) }.getOrNull()?.let {
-            theme = it
-            adapter.select(it)
-        }
+        FrameThemes.find(draft.theme)?.let(adapter::select)
+        // 다른 지역의 테마는 목록 맨 뒤에 붙어 화면 밖에 있을 수 있습니다.
+        binding.rvFrames.scrollToPosition(adapter.selectedPosition)
         placeName = draft.place ?: placeName
         singleCrop = draft.singleCrop?.takeIf { it.size == 4 }?.toRect()
 
@@ -535,6 +570,13 @@ class PhotoFrameActivity : AppCompatActivity() {
             fourPhotos[index] = bitmap
             fourUris[index] = if (bitmap != null) slotUri else null
             fourCrops[index] = draft.slotCrops.getOrNull(index)?.takeIf { it.size == 4 }?.toRect()
+        }
+        // 2.7 까지는 고른 사진의 권한을 남기지 않아 네 칸 모두 못 읽을 수 있습니다.
+        // 그때는 지금 연 사진이라도 첫 칸에 둡니다.
+        if (fourPhotos.all { it == null }) {
+            fourPhotos[0] = sourceBitmap
+            fourUris[0] = uri.toString()
+            fourCrops[0] = null
         }
 
         val wantFourCut = draft.mode == Mode.FOUR_CUT.name
@@ -578,24 +620,38 @@ class PhotoFrameActivity : AppCompatActivity() {
         return PolaroidComposer.compose(
             photo = photo,
             theme = theme,
+            tagline = singleTagline(),
             place = placeName.orEmpty().ifBlank { getString(R.string.app_name) },
             dateText = date,
             titleTypeface = ResourcesCompat.getFont(this, R.font.mapo_backpacking),
             bodyTypeface = ResourcesCompat.getFont(this, R.font.pretendard_regular),
             artwork = artworkCache.getOrPut(theme to Mode.SINGLE) {
-                FrameArtwork.single(this, theme)
+                FrameArtwork.load(this, theme.single)
             },
             crop = singleCrop
         )
     }
 
+    /** 지역 테마의 문구에는 지역이 들어 있고, 공통 테마에는 앞에 붙입니다. "남원 · 해 질 녘의 빛" */
+    private fun singleTagline(): String =
+        if (region.name.isBlank() || theme !in FrameThemes.COMMON) theme.tagline
+        else "${region.name} · ${theme.tagline}"
+
+    /** 네컷 위에 찍히는 이름. "정읍시선", "부산 중구 시선" */
+    private fun brandText(): String = when {
+        region.name.isBlank() -> getString(R.string.frame_brand)
+        ' ' in region.name -> "${region.name} ${getString(R.string.frame_brand)}"
+        else -> region.name + getString(R.string.frame_brand)
+    }
+
     private fun composeFourCut(): Bitmap = FourCutComposer.compose(
         photos = fourPhotos,
         theme = theme,
+        brand = brandText(),
         titleTypeface = ResourcesCompat.getFont(this, R.font.mapo_backpacking),
         bodyTypeface = ResourcesCompat.getFont(this, R.font.pretendard_bold),
         artwork = artworkCache.getOrPut(theme to Mode.FOUR_CUT) {
-            FrameArtwork.fourCut(this, theme)
+            FrameArtwork.load(this, theme.fourCut)
         },
         crops = fourCrops.toList()
     )

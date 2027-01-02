@@ -205,6 +205,10 @@ class OnboardingActivity : BaseActivity() {
                 if (isActive) R.drawable.dot_indicator_active
                 else R.drawable.dot_indicator_inactive
             )
+            // 점 그림은 사진 위에서 쓰는 흰색이라, 크림색 바탕에서는 색을 입힙니다.
+            dot.backgroundTintList = ContextCompat.getColorStateList(
+                this, if (isActive) R.color.maple_600 else R.color.maple_200
+            )
             dot.layoutParams = (dot.layoutParams as ViewGroup.MarginLayoutParams).apply {
                 width = ((if (isActive) 20 else 7) * density).toInt()
             }

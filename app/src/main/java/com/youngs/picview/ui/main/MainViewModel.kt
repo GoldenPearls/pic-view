@@ -3,9 +3,13 @@ package com.youngs.picview.ui.main
 import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.score.PhotoScore
+import com.youngs.picview.domain.weather.Forecast
 import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.util.CurrentRegion
+import java.time.LocalDate
 
 class MainViewModel : ViewModel() {
 
@@ -15,8 +19,8 @@ class MainViewModel : ViewModel() {
     /**
      * 관측 기온(℃). 받아오지 못하면 null 입니다.
      *
-     * [weatherData] 는 화면에 그대로 띄우는 문장이라 상황에 따라 "지금 정읍은 24℃"
-     * 도 되고 "정읍의 촬영지" 도 됩니다. 홈의 기온 칸이 그 문장을 잘라 쓰면 문구를
+     * [weatherData] 는 화면에 그대로 띄우는 문장이라 상황에 따라 "정읍 24℃"
+     * 도 되고 "정읍" 만 되기도 합니다. 홈의 기온 칸이 그 문장을 잘라 쓰면 문구를
      * 손질할 때 엉뚱한 낱말이 기온 자리에 박히므로 숫자는 따로 들고 있습니다.
      */
     val temperatureC = MutableLiveData<Double?>(null)
@@ -42,6 +46,9 @@ class MainViewModel : ViewModel() {
      */
     val hourlyTemps = MutableLiveData<List<com.youngs.picview.domain.weather.HourlyTemp>>(emptyList())
 
+    /** 고른 지역의 사흘치 하늘. 코스가 가려는 날의 것을 꺼내 씁니다. */
+    val forecast = MutableLiveData(Forecast.NONE)
+
     val isLoading = MutableLiveData<Boolean>(true)
 
     /** 사용자가 당겨서 새로고침한 경우. 스플래시 대신 목록 위 스피너를 씁니다. */
@@ -55,9 +62,35 @@ class MainViewModel : ViewModel() {
 
     /**
      * 오늘의 일출·일몰. 출사 코스 계산의 기준점입니다.
-     * 천문 API 가 실패하면 [SunTimes.EMPTY] 로 남고, 코스는 시계 기준 근사로 돕니다.
+     * 지역의 좌표만 알면 계산되므로 처음부터 값이 있습니다. 처음 고른 지역이라
+     * 좌표를 모르는 동안에만 [SunTimes.EMPTY] 입니다.
      */
-    var sunTimes: SunTimes = SunTimes.EMPTY
+    var sunTimes: SunTimes = CurrentRegion.value.center
+        ?.let { SunCalculator.at(it, LocalDate.now()) } ?: SunTimes.EMPTY
+
+    /** 지금 들고 있는 값이 어느 지역의 것인지. 화면이 다시 만들어져도 남습니다. */
+    var loadedRegionKey: String? = null
+
+    /** 이전 지역의 촬영지와 날씨가 새 지역 이름 아래 남지 않게 비웁니다. */
+    fun clearForNewRegion() {
+        cachedWeather = null
+        cachedGoldenHour = null
+        scoreBreakdowns = emptyMap()
+        scoreContexts = emptyMap()
+        lastLoadedAt = 0L
+        loadFailed.value = false
+        isLoading.value = true
+        isRefreshing.value = false
+        spotData.value = emptyList()
+        weatherData.value = ""
+        temperatureC.value = null
+        feelsLikeC.value = null
+        humidityPercent.value = null
+        skyState.value = null
+        hourlyTemps.value = emptyList()
+        forecast.value = Forecast.NONE
+        setQuery("")
+    }
 
     /**
      * 스팟별 포토스코어 근거(contentId -> 항목별 점수).

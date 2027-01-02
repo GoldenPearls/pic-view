@@ -1,9 +1,12 @@
 package com.youngs.picview.ui.adapter
 
+import android.content.Context
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -11,25 +14,25 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ItemSpotCardBinding
-import com.youngs.picview.domain.guide.SiseonGuide
+import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.domain.spot.SpotFactsTable
+import com.youngs.picview.ui.home.bestTimeText
 import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.LatLng
 import com.youngs.picview.util.UserLocation
 
 /**
- * 탐색 '빛이 맞는 출사' 목록 (시안).
+ * 탐색 목록.
  *
- * 사진 위 뱃지에서 "언제·어떤 빛"을 먼저 말하고, 아래에서 이름 → 이유 →
- * 구도·거리 순으로 좁혀 갑니다. 예전에는 이 여섯이 전부 같은 크기의
- * 글줄이라 무엇을 먼저 봐야 할지 알 수 없었습니다.
+ * 사진 → 이름과 점수 → 왜 좋은지 → 언제, 얼마나 걸리는지 순으로 읽힙니다.
  *
- * @param onShootClick 카메라 아이콘 — 그 장소의 촬영 시작(앱 카메라).
+ * @param onShootClick 카메라 아이콘. 그 장소의 촬영 시작(앱 카메라).
  * @param onFavoriteClick 찜 토글. 찜 상태는 화면이 아니라 [com.youngs.picview.util.AppPrefs]
  *                        가 들고 있어, 어느 화면에서 눌러도 같은 값을 봅니다.
  */
 class SpotAdapter(
+    private val sunTimes: () -> SunTimes,
     private val onItemClick: (SpotItem) -> Unit,
     private val onShootClick: (SpotItem) -> Unit,
     private val onFavoriteClick: (SpotItem) -> Unit = {}
@@ -48,35 +51,21 @@ class SpotAdapter(
     override fun onBindViewHolder(holder: SpotViewHolder, position: Int) {
         val item = getItem(position)
         val context = holder.itemView.context
-        val facts = SpotFactsTable.of(item.title, item.contentTypeId)
+        val facts = SpotFactsTable.of(item)
 
         with(holder.binding) {
             tvSpotTitle.text = item.title
-            // marquee 는 선택된 뷰에서만 흐릅니다. 짧은 이름은 그대로 서 있습니다.
-            tvSpotTitle.isSelected = true
+            tvSpotScore.isVisible = item.score > 0
+            tvSpotScore.text = scoreText(context, item.score)
 
-            // 빛 신호 — "일몰 · 따뜻한 사광". 언제 가는지와 그때 빛의 결.
-            // 사진 위에 얹히므로 바탕을 그 빛 구간의 색으로 칠합니다.
-            tvSpotSignal.text =
-                "${facts.bestPhase.shortLabel} · ${facts.bestPhase.lightCharacter}"
-            tvSpotSignal.background?.mutate()?.setTint(
-                ContextCompat.getColor(context, facts.bestPhase.heroColorRes)
-            )
-
-            // 이유는 촬영 지식 표의 문장 그대로. 카드에서 읽은 말이
-            // 상세·홈에서도 같은 문장으로 이어집니다.
+            // 촬영 지식 표의 문장 그대로라 상세·홈에서도 같은 말로 이어집니다.
             tvSpotReason.text = facts.note
 
-            // 구도 이름은 시선 가이드의 열 구도에서 가져옵니다. 카메라
-            // 오버레이의 세 종류(삼분할·대칭·중앙)로는 목록이 "좌우 대칭축"
-            // 으로 도배되어 추천이 없는 것과 같아집니다.
-            // 아이콘이 "구도"라는 말을 대신하므로 낱말은 뺍니다.
-            tvSpotGuideLine.text = SiseonGuide.byId(SiseonGuide.guideIdFor(facts)).title
-
-            // 내 위치 기준 이동 시간(모르면 시내 기준). 좌표가 없으면 줄을 감춥니다.
-            val coords = LatLng.parseOrNull(item.mapy, item.mapx)
-            tvSpotTravel.visibility = if (coords == null) View.GONE else View.VISIBLE
-            coords?.let { tvSpotTravel.text = UserLocation.travelLine(context, it) }
+            // 언제 좋은지와 이동 시간. 좌표가 없으면 시각만 남깁니다.
+            val travel = LatLng.parseOrNull(item.mapy, item.mapx)
+                ?.let { UserLocation.travelLine(context, it) }.orEmpty()
+            tvSpotWhen.text = listOf(bestTimeText(context, sunTimes(), facts.bestPhase), travel)
+                .filter { it.isNotEmpty() }.joinToString(", ")
 
             renderFavorite(btnSpotFavorite, AppPrefs.isFavorite(context, item.contentId))
             btnSpotFavorite.setOnClickListener {
@@ -96,6 +85,15 @@ class SpotAdapter(
 
             root.setOnClickListener { onItemClick(item) }
             btnSpotShoot.setOnClickListener { onShootClick(item) }
+        }
+    }
+
+    /** "78점" — 단위는 작게. 숫자만 훑어 견줄 수 있어야 합니다. */
+    private fun scoreText(context: Context, score: Int): CharSequence {
+        val text = context.getString(R.string.spot_score, score)
+        val unit = text.length - context.getString(R.string.detail_score_unit).length
+        return SpannableString(text).apply {
+            setSpan(RelativeSizeSpan(0.6f), unit, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

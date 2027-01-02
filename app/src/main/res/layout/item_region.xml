@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 지역 고르기 한 줄. 시군구 이름이 먼저, 시도는 같은 이름("중구")을 가르는 보조입니다. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/row_region"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="@dimen/screen_padding"
+    android:paddingVertical="@dimen/space_s">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tv_region_name"
+            style="@style/Text.SectionTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:text="정읍시" />
+
+        <TextView
+            android:id="@+id/tv_region_sido"
+            style="@style/Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/text_secondary"
+            tools:text="전북특별자치도" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/iv_region_check"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:contentDescription="@string/region_selected"
+        android:src="@drawable/ic_check"
+        android:visibility="gone"
+        app:tint="@color/maple_500"
+        tools:visibility="visible" />
+</LinearLayout>

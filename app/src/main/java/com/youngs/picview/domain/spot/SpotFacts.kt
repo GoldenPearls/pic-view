@@ -1,7 +1,10 @@
 package com.youngs.picview.domain.spot
 
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.region.RegionPack
+import com.youngs.picview.domain.region.regionPack
 import com.youngs.picview.ui.guide.GuideOverlayView
+import com.youngs.picview.ui.model.SpotItem
 
 /** 촬영 시 피사체를 바라보는 방향. 골든아워 배치에 씁니다. */
 enum class Facing(val label: String, val bearing: Int? = null) {
@@ -60,153 +63,144 @@ data class SpotFacts(
 )
 
 /**
- * 정읍 대표 촬영지의 촬영 특성 표.
+ * 촬영지의 촬영 특성.
  *
- * TourAPI 는 방위나 촬영 적기를 주지 않습니다. 그래서 스펙 §13 이 꼽은
- * 정읍의 전국구 콘텐츠 5곳과 주요 스팟은 실제 지형·좌향을 반영해 직접 정리하고,
- * 나머지는 카테고리 기반 추정([defaultFor])으로 채웁니다.
+ * TourAPI 는 방위나 촬영 적기를 주지 않습니다. 대표 촬영지는 실제 지형·좌향을
+ * 반영해 지역 팩([RegionPack.spots])에 직접 정리하고, 나머지는 이름과
+ * 관광공사 분류로 어림합니다.
  *
- * 하드코딩이지만 좌표·이름·사진은 전부 TourAPI 실시간 값을 쓰고,
- * 여기 담긴 건 "그 장소를 어떻게 찍는가"라는 촬영 지식뿐입니다.
+ * 좌표·이름·사진은 전부 TourAPI 실시간 값을 쓰고, 여기 담긴 건
+ * "그 장소를 어떻게 찍는가"라는 촬영 지식뿐입니다.
  */
 object SpotFactsTable {
 
-    /** 제목에 이 키워드가 들어가면 해당 특성을 적용합니다. 위에서부터 먼저 맞는 것. */
-    private val curated: List<Pair<String, SpotFacts>> = listOf(
-        "내장산" to SpotFacts(
-            facing = Facing.WEST,
-            bestPhase = LightPhase.SUNSET,
-            guide = GuideOverlayView.GuideType.THIRDS,
-            stayMinutes = 120,
-            note = "단풍터널은 역광이 살아나는 늦은 오후가 절정이에요"
-        ),
-        "구절초" to SpotFacts(
-            facing = Facing.WEST,
-            bestPhase = LightPhase.SUNSET,
-            guide = GuideOverlayView.GuideType.THIRDS,
-            stayMinutes = 90,
-            note = "꽃밭을 역광으로 담으면 꽃잎이 투명하게 빛나요"
-        ),
-        "무성서원" to SpotFacts(
-            facing = Facing.SOUTH,
-            bestPhase = LightPhase.MORNING,
-            guide = GuideOverlayView.GuideType.SYMMETRY,
-            stayMinutes = 50,
-            note = "한옥 대칭은 그림자가 짧은 오전이 가장 깔끔해요"
-        ),
-        "쌍화차" to SpotFacts(
-            facing = Facing.INDOOR,
-            bestPhase = LightPhase.MIDDAY,
-            guide = GuideOverlayView.GuideType.CENTER,
-            stayMinutes = 60,
-            note = "빛이 강한 한낮엔 실내가 오히려 유리해요",
-            indoorOption = true
-        ),
-        "정읍사" to SpotFacts(
-            facing = Facing.EAST,
-            bestPhase = LightPhase.BLUE_DUSK,
-            guide = GuideOverlayView.GuideType.SYMMETRY,
-            stayMinutes = 60,
-            note = "해가 진 직후 조명과 하늘이 함께 담기는 20분이 좋아요"
-        ),
-        "피향정" to SpotFacts(
-            facing = Facing.EAST,
-            bestPhase = LightPhase.SUNRISE,
-            guide = GuideOverlayView.GuideType.SYMMETRY,
-            stayMinutes = 40,
-            note = "연못 반영은 바람이 없는 이른 아침에 가장 선명해요"
-        ),
-        "옥정호" to SpotFacts(
-            facing = Facing.EAST,
-            bestPhase = LightPhase.SUNRISE,
-            guide = GuideOverlayView.GuideType.THIRDS,
-            stayMinutes = 70,
-            note = "물안개는 일출 직후 30분 안에 걷힙니다"
-        ),
-        "동학농민혁명" to SpotFacts(
-            facing = Facing.ANY,
-            bestPhase = LightPhase.MORNING,
-            guide = GuideOverlayView.GuideType.SYMMETRY,
-            stayMinutes = 50,
-            note = "넓은 광장은 그림자가 긴 오전이 입체적이에요"
-        )
+    private val WATER = SpotFacts(
+        Facing.EAST, LightPhase.SUNRISE,
+        GuideOverlayView.GuideType.THIRDS, 60,
+        "바람이 자는 이른 아침에 수면이 거울이 됩니다"
+    )
+    private val VALLEY = SpotFacts(
+        Facing.NORTH, LightPhase.MORNING,
+        GuideOverlayView.GuideType.THIRDS, 50,
+        "그늘이 진 계곡은 대비가 낮은 오전이 편합니다"
+    )
+    private val MUSEUM = SpotFacts(
+        Facing.INDOOR, LightPhase.MIDDAY,
+        GuideOverlayView.GuideType.CENTER, 70,
+        "실내 전시는 창가 자연광 한 자리를 먼저 찾아보세요",
+        indoorOption = true
+    )
+    private val HALL = SpotFacts(
+        Facing.SOUTH, LightPhase.AFTERNOON,
+        GuideOverlayView.GuideType.SYMMETRY, 40,
+        "정면 계단과 기둥은 그림자가 길어지는 오후가 입체적이에요"
+    )
+    private val PARK = SpotFacts(
+        Facing.WEST, LightPhase.SUNSET,
+        GuideOverlayView.GuideType.THIRDS, 70,
+        "탁 트인 곳은 해가 낮아질수록 색이 깊어집니다"
+    )
+    private val HANOK = SpotFacts(
+        Facing.SOUTH, LightPhase.MORNING,
+        GuideOverlayView.GuideType.SYMMETRY, 55,
+        "한옥 대칭은 그림자가 짧은 오전이 가장 깔끔해요"
+    )
+    private val STREET = SpotFacts(
+        Facing.ANY, LightPhase.AFTERNOON,
+        GuideOverlayView.GuideType.CENTER, 60,
+        "사람이 지나는 시간대에 가야 장면이 살아납니다"
+    )
+    private val RIDGE = SpotFacts(
+        Facing.WEST, LightPhase.SUNSET,
+        GuideOverlayView.GuideType.THIRDS, 90,
+        "능선 위로 하늘을 크게 비우면 규모가 읽힙니다"
     )
 
     /**
      * 이름 끝머리로 읽는 장소의 성격.
      *
-     * [curated] 는 정읍의 대표 촬영지 여덟 곳만 다룹니다. 나머지는 곧장
-     * [defaultFor] 로 떨어졌는데, 그 값은 **contentTypeId 하나만** 봤습니다.
-     * 그래서 정읍사예술회관·정읍시립미술관·정읍문화원이 전부 문화시설(14)
-     * 이라는 이유로 방위·시간·구도가 똑같아졌고, 코스 세 칸에 "추천 구도 ·
-     * 좌우 대칭축"이 세 번 나왔습니다.
+     * 관광공사 분류(contentTypeId)만 보면 정읍사예술회관·정읍시립미술관·
+     * 정읍문화원이 전부 문화시설(14)이라 방위·시간·구도가 똑같아집니다.
      *
      * 한국의 장소 이름은 끝머리가 그 장소의 생김새를 꽤 정확히 말합니다 —
      * 미술관은 실내 전시, 회관은 정면 계단, 저수지는 물, 시장은 사람.
-     * 그래서 접미사를 2차 판별로 둡니다. 좌표·이름·사진은 여전히 전부
-     * TourAPI 실값이고, 여기 있는 것은 촬영 지식뿐입니다.
      */
     private val byName: List<Pair<List<String>, SpotFacts>> = listOf(
-        listOf("저수지", "호수", "연못", "습지") to SpotFacts(
-            Facing.EAST, LightPhase.SUNRISE,
-            GuideOverlayView.GuideType.THIRDS, 60,
-            "바람이 자는 이른 아침에 수면이 거울이 됩니다"
+        listOf("저수지", "호수", "연못", "습지") to WATER,
+        listOf("폭포", "계곡", "천") to VALLEY,
+        listOf("미술관", "박물관", "전시관", "기념관") to MUSEUM,
+        listOf("회관", "문화원", "센터", "청사") to HALL,
+        listOf("공원", "광장", "생태") to PARK,
+        listOf("사", "암", "향교", "서원", "고택", "종택") to HANOK,
+        listOf("시장", "거리", "마을") to STREET,
+        listOf("산", "봉", "재", "능선", "전망대") to RIDGE
+    )
+
+    /** 이름에 단서가 없을 때 보는 관광공사 세부 분류(lclsSystm3)의 앞부분. */
+    private val byClass: List<Pair<List<String>, SpotFacts>> = listOf(
+        listOf("NA0202", "NA0203", "NA0204", "NA0304") to WATER,
+        listOf("NA0103", "NA0104") to VALLEY,
+        listOf("NA0101", "VE0102") to RIDGE,
+        listOf("HS0101", "HS0104", "HS0106", "HS0109", "HS0301") to HANOK,
+        listOf("VE07") to MUSEUM,
+        listOf("VE03") to PARK
+    )
+
+    /**
+     * 흐린 날이 오히려 좋은 곳(숲·계곡·폭포·정원)이면 그 까닭, 아니면 null.
+     *
+     * 해가 나면 나뭇잎 그늘과 흰 물줄기의 밝기 차가 커집니다. 흐리면 그 차이가
+     * 줄어 잎의 색과 물의 결이 함께 담깁니다.
+     */
+    fun overcastNote(spot: SpotItem): String? = OVERCAST.firstOrNull { (names, codes, _) ->
+        names.any { spot.title.endsWith(it) } || codes.any { spot.classCode.startsWith(it) }
+    }?.third
+
+    private val OVERCAST: List<Triple<List<String>, List<String>, String>> = listOf(
+        Triple(
+            listOf("폭포", "계곡"), listOf("NA0103", "NA0104"),
+            "흐린 날은 흰 물줄기가 하얗게 날아가지 않아 물결이 곱게 담겨요"
         ),
-        listOf("폭포", "계곡", "천") to SpotFacts(
-            Facing.NORTH, LightPhase.MORNING,
-            GuideOverlayView.GuideType.THIRDS, 50,
-            "그늘이 진 계곡은 대비가 낮은 오전이 편합니다"
+        Triple(
+            listOf("숲", "숲길", "휴양림", "수목원"), listOf("NA0102", "NA0406"),
+            "흐린 날의 숲은 얼룩진 그늘이 없어 잎의 색이 고르게 담겨요"
         ),
-        listOf("미술관", "박물관", "전시관", "기념관") to SpotFacts(
-            Facing.INDOOR, LightPhase.MIDDAY,
-            GuideOverlayView.GuideType.CENTER, 70,
-            "실내 전시는 창가 자연광 한 자리를 먼저 찾아보세요",
-            indoorOption = true
-        ),
-        listOf("회관", "문화원", "센터", "청사") to SpotFacts(
-            Facing.SOUTH, LightPhase.AFTERNOON,
-            GuideOverlayView.GuideType.SYMMETRY, 40,
-            "정면 계단과 기둥은 그림자가 길어지는 오후가 입체적이에요"
-        ),
-        listOf("공원", "광장", "생태") to SpotFacts(
-            Facing.WEST, LightPhase.SUNSET,
-            GuideOverlayView.GuideType.THIRDS, 70,
-            "탁 트인 곳은 해가 낮아질수록 색이 깊어집니다"
-        ),
-        listOf("사", "암", "향교", "서원", "고택", "종택") to SpotFacts(
-            Facing.SOUTH, LightPhase.MORNING,
-            GuideOverlayView.GuideType.SYMMETRY, 55,
-            "한옥 대칭은 그림자가 짧은 오전이 가장 깔끔해요"
-        ),
-        listOf("시장", "거리", "마을") to SpotFacts(
-            Facing.ANY, LightPhase.AFTERNOON,
-            GuideOverlayView.GuideType.CENTER, 60,
-            "사람이 지나는 시간대에 가야 장면이 살아납니다"
-        ),
-        listOf("산", "봉", "재", "능선", "전망대") to SpotFacts(
-            Facing.WEST, LightPhase.SUNSET,
-            GuideOverlayView.GuideType.THIRDS, 90,
-            "능선 위로 하늘을 크게 비우면 규모가 읽힙니다"
+        Triple(
+            listOf("정원"), listOf("NA0407"),
+            "흐린 날은 그늘이 옅어 정원의 색이 고르게 담겨요"
         )
     )
+
+    fun of(spot: SpotItem): SpotFacts =
+        of(spot.title, spot.contentTypeId, spot.classCode, spot.regionPack())
 
     /**
      * 제목으로 촬영 특성을 찾습니다.
      *
-     * 순서가 판정입니다 — 손으로 정리한 표 → 이름 끝머리 → 카테고리 기본값.
-     * 뒤로 갈수록 아는 것이 적어집니다.
+     * 순서가 판정입니다 — 지역 팩에 손으로 정리한 것 → 이름 끝머리 → 세부 분류
+     * → 카테고리 기본값. 뒤로 갈수록 아는 것이 적어집니다.
+     *
+     * @param pack 이 장소가 속한 지역의 팩. 고른 지역이 아니라 장소의 지역입니다.
      */
-    fun of(title: String, contentTypeId: String?): SpotFacts {
-        curated.firstOrNull { (keyword, _) -> title.contains(keyword) }
+    fun of(
+        title: String,
+        contentTypeId: String?,
+        classCode: String? = null,
+        pack: RegionPack? = null
+    ): SpotFacts {
+        pack?.spots?.firstOrNull { (keyword, _) -> title.contains(keyword) }
             ?.let { return it.second }
 
         // 끝머리는 이름의 마지막 글자부터 봅니다. "정읍사예술회관"은
         // '회관'으로 읽혀야지 '사'(사찰)로 읽히면 안 됩니다.
-        byName.firstOrNull { (suffixes, _) ->
-            suffixes.any { title.endsWith(it) }
+        // 자연으로 분류된 곳은 '암'·'사'로 끝나도 절이 아닙니다(용두암은 바위).
+        val code = classCode.orEmpty()
+        byName.firstOrNull { (suffixes, facts) ->
+            suffixes.any { title.endsWith(it) } && !(facts === HANOK && code.startsWith("NA"))
         }?.let { return it.second }
 
-        return defaultFor(contentTypeId)
+        return byClass.firstOrNull { (codes, _) -> codes.any { code.startsWith(it) } }?.second
+            ?: defaultFor(contentTypeId)
     }
 
     /**

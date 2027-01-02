@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DiaryEntity::class,
         PhotoAnalysisEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class PicViewDatabase : RoomDatabase() {
@@ -49,7 +49,7 @@ abstract class PicViewDatabase : RoomDatabase() {
             // 4 → 5 는 방문 기록·일기가 이미 쌓인 뒤의 변경이라 정식으로
             // 옮깁니다. 그보다 옛 버전은 다시 만들 수 있는 데이터뿐이라
             // 초기화합니다.
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -100,6 +100,32 @@ abstract class PicViewDatabase : RoomDatabase() {
                         "`analyzedAt` INTEGER NOT NULL, " +
                         "PRIMARY KEY(`uri`))"
                 )
+            }
+        }
+
+        /**
+         * 코스와 방문 기록에 지역을 붙입니다.
+         *
+         * 이전 버전은 정읍만 다뤘으므로 이미 있는 기록은 모두 정읍입니다.
+         * 분류 코드는 그때 저장하지 않아 비워 둡니다.
+         */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (table in listOf("saved_course", "visit_log")) {
+                    db.execSQL(
+                        "ALTER TABLE `$table` ADD COLUMN `regionKey` TEXT NOT NULL " +
+                            "DEFAULT '$LEGACY_REGION_KEY'"
+                    )
+                    db.execSQL(
+                        "ALTER TABLE `$table` ADD COLUMN `regionName` TEXT NOT NULL " +
+                            "DEFAULT '$LEGACY_REGION_NAME'"
+                    )
+                }
+                for (table in listOf("saved_stop", "visit_log")) {
+                    db.execSQL(
+                        "ALTER TABLE `$table` ADD COLUMN `classCode` TEXT NOT NULL DEFAULT ''"
+                    )
+                }
             }
         }
     }

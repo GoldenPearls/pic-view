@@ -40,7 +40,9 @@ class SpotFactsTest {
 
     @Test
     fun `표에 있는 스팟은 이름으로 찾는다`() {
-        val naejang = SpotFactsTable.of("내장산 국립공원", contentTypeId = "12")
+        val naejang = SpotFactsTable.of(
+            "내장산 국립공원", contentTypeId = "12", pack = TestPacks.jeongeup
+        )
         assertEquals(Facing.WEST, naejang.facing)
     }
 

@@ -51,6 +51,7 @@ import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.lifecycle.lifecycleScope
 import com.youngs.picview.data.repository.CourseRepository
+import com.youngs.picview.domain.region.placeRegion
 import com.youngs.picview.ui.model.SpotItem
 import kotlinx.coroutines.launch
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
@@ -75,6 +76,25 @@ class GuideActivity : AppCompatActivity() {
         /** 방문 기록·일기에 쓰는 대표 사진 주소. */
         const val EXTRA_IMAGE_URL = "IMAGE_URL"
 
+        /** 장소가 속한 지역과 세부 분류. [putSpotPlace] 로 넣고 [spotPlaceFrom] 으로 옮깁니다. */
+        private const val EXTRA_REGION_KEY = "REGION_KEY"
+        private const val EXTRA_REGION_NAME = "REGION_NAME"
+        private const val EXTRA_CLASS_CODE = "CLASS_CODE"
+
+        /** 고른 지역과 장소의 지역이 다를 수 있어(다른 지역에서 찜한 곳) 장소 쪽을 넘깁니다. */
+        fun Intent.putSpotPlace(spot: SpotItem): Intent {
+            val region = spot.placeRegion()
+            return putExtra(EXTRA_REGION_KEY, region.key)
+                .putExtra(EXTRA_REGION_NAME, region.name)
+                .putExtra(EXTRA_CLASS_CODE, spot.classCode)
+        }
+
+        fun Intent.spotPlaceFrom(source: Intent): Intent = apply {
+            for (key in listOf(EXTRA_REGION_KEY, EXTRA_REGION_NAME, EXTRA_CLASS_CODE)) {
+                putExtra(key, source.getStringExtra(key))
+            }
+        }
+
         /** 첫 안내가 스스로 사라지기까지. 읽기에 넉넉하고 방해되지 않는 선. */
         private const val POSE_HINT_MS = 6000L
 
@@ -87,6 +107,24 @@ class GuideActivity : AppCompatActivity() {
     private var imageCapture: ImageCapture? = null
 
     private lateinit var poseAdapter: PoseAdapter
+
+    /** 부른 화면이 넘긴 장소. 넘기지 않은 값은 비어 있습니다. */
+    private val spot: SpotItem by lazy {
+        SpotItem(
+            contentId = intent.getStringExtra(EXTRA_CONTENT_ID).orEmpty(),
+            contentTypeId = intent.getStringExtra(EXTRA_SPOT_TYPE),
+            title = intent.getStringExtra(EXTRA_SPOT_NAME).orEmpty(),
+            addr1 = "",
+            tip = "",
+            imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL).orEmpty(),
+            score = intent.getIntExtra(EXTRA_SCORE, 0),
+            mapx = "",
+            mapy = "",
+            classCode = intent.getStringExtra(EXTRA_CLASS_CODE).orEmpty(),
+            regionKey = intent.getStringExtra(EXTRA_REGION_KEY),
+            regionName = intent.getStringExtra(EXTRA_REGION_NAME)
+        )
+    }
 
     /** 이 장소의 방위. 실내면 하늘·역광 포즈를 후순위로 내립니다. */
     private lateinit var facing: Facing
@@ -203,7 +241,7 @@ class GuideActivity : AppCompatActivity() {
         val spotType = intent.getStringExtra(EXTRA_SPOT_TYPE)
 
         binding.tvSpotName.text = spotName
-        facts = SpotFactsTable.of(spotName, spotType)
+        facts = SpotFactsTable.of(spot)
 
         setOnClickListener()
         renderOverlayToggle()
@@ -399,10 +437,6 @@ class GuideActivity : AppCompatActivity() {
         }
 
         // 이 장소의 구도가 어떤 것인지도 함께 일러 줍니다.
-        val facts = SpotFactsTable.of(
-            intent.getStringExtra(EXTRA_SPOT_NAME).orEmpty(),
-            intent.getStringExtra(EXTRA_SPOT_TYPE)
-        )
         view.layoutExampleTips.removeAllViews()
         SiseonGuide.byId(SiseonGuide.guideIdFor(facts)).tips.forEach { tip ->
             view.layoutExampleTips.addView(
@@ -677,9 +711,7 @@ class GuideActivity : AppCompatActivity() {
      * 않아도 방문으로 봅니다. 이렇게 해야 촬영 → 기록 → 일기가 끊기지 않습니다.
      */
     private fun recordVisitWithPhoto(uri: Uri, onDone: () -> Unit = {}) {
-        val contentId = intent.getStringExtra(EXTRA_CONTENT_ID)
-        val name = intent.getStringExtra(EXTRA_SPOT_NAME)
-        if (contentId == null || name == null) {
+        if (spot.contentId.isBlank() || spot.title.isBlank()) {
             // 장소를 모르면 기록할 수 없지만, 사진은 이미 갤러리에 남았습니다.
             onDone()
             return
@@ -688,17 +720,7 @@ class GuideActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runCatching {
                 CourseRepository(applicationContext).logCapture(
-                    spot = SpotItem(
-                        contentId = contentId,
-                        contentTypeId = intent.getStringExtra(EXTRA_SPOT_TYPE) ?: "",
-                        title = name,
-                        addr1 = "",
-                        tip = "",
-                        imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL).orEmpty(),
-                        score = intent.getIntExtra(EXTRA_SCORE, 0),
-                        mapx = "",
-                        mapy = ""
-                    ),
+                    spot = spot,
                     phase = phase,
                     photoUri = uri.toString()
                 )

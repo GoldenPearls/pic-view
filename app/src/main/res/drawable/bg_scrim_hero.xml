@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 큰 사진의 아래 그림자. 밝은 하늘·눈 사진 위에서도 흰 글씨가 읽힐 만큼 누릅니다. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="90"
+        android:startColor="#D9000000"
+        android:centerColor="#99000000"
+        android:endColor="#00000000"
+        android:type="linear" />
+</shape>

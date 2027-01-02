@@ -16,7 +16,9 @@ import androidx.lifecycle.lifecycleScope
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ActivityColorPaletteBinding
 import com.youngs.picview.domain.palette.ColorPalette
+import com.youngs.picview.domain.palette.ColorPalettes
 import com.youngs.picview.domain.palette.PaletteGrader
+import com.youngs.picview.util.uprighted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -27,9 +29,9 @@ import java.io.FileOutputStream
 /**
  * 색감 필터 (시안 13:2).
  *
- * 찍은 사진에 정읍의 색을 입힙니다. 여행 사진 앱에서 필터는 흔하지만,
+ * 찍은 사진에 그 지역의 색을 입힙니다. 여행 사진 앱에서 필터는 흔하지만,
  * 여기서는 필터 이름이 곧 장소입니다. "빈티지 3" 대신 "내장산 단풍"을
- * 고르게 해서, 사진이 남에게 보여질 때 정읍이 함께 따라가게 합니다.
+ * 고르게 해서, 사진이 남에게 보여질 때 그곳이 함께 따라가게 합니다.
  *
  * 포토 프레임에서 들어오고 다시 그리로 돌아갑니다. 그래서 상단 버튼이
  * 시안의 "저장"이 아니라 **"적용하기"** 입니다. 여기서 갤러리에 한 장,
@@ -44,9 +46,12 @@ class ColorPaletteActivity : AppCompatActivity() {
         /** 결과로 돌려주는 파일 경로. 비트맵은 인텐트에 담기엔 너무 큽니다. */
         const val RESULT_PATH = "GRADED_PATH"
 
-        fun intent(context: Context, photoUri: Uri) =
+        private const val EXTRA_REGION_KEY = "REGION_KEY"
+
+        fun intent(context: Context, photoUri: Uri, regionKey: String) =
             Intent(context, ColorPaletteActivity::class.java).apply {
                 putExtra(EXTRA_PHOTO_URI, photoUri.toString())
+                putExtra(EXTRA_REGION_KEY, regionKey)
             }
     }
 
@@ -55,7 +60,11 @@ class ColorPaletteActivity : AppCompatActivity() {
     private var source: Bitmap? = null
     private var graded: Bitmap? = null
 
-    private var palette = ColorPalette.MAPLE
+    private val palettes by lazy {
+        ColorPalettes.forRegion(intent.getStringExtra(EXTRA_REGION_KEY).orEmpty())
+    }
+    private var picked: ColorPalette? = null
+    private val palette: ColorPalette get() = picked ?: palettes.first()
     private var strength = DEFAULT_STRENGTH
 
     /** 진행 중인 보정 작업. 슬라이더를 밀면 앞의 작업은 버립니다. */
@@ -98,8 +107,8 @@ class ColorPaletteActivity : AppCompatActivity() {
     // ─────────────────────── 입력 ───────────────────────
 
     private fun setupPalettes() {
-        binding.rvPalettes.adapter = PaletteAdapter { picked ->
-            palette = picked
+        binding.rvPalettes.adapter = PaletteAdapter(palettes) {
+            picked = it
             regrade()
         }
     }
@@ -152,6 +161,7 @@ class ColorPaletteActivity : AppCompatActivity() {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, options) }
+            ?.uprighted(contentResolver, uri)
     }.getOrNull()
 
     /**

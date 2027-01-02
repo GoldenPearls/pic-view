@@ -17,7 +17,7 @@ import java.time.YearMonth
  */
 class SeasonTest {
 
-    private fun highlight(id: String) = SeasonHighlights.ALL.first { it.id == id }
+    private fun highlight(id: String) = TestPacks.jeongeup.highlights.first { it.id == id }
 
     @Test
     fun `계절은 월로 구분된다`() {
@@ -71,7 +71,7 @@ class SeasonTest {
         // 1년 전체를 훑어 어느 날에도 음수가 안 나오는지 확인
         var date = LocalDate.of(2026, 1, 1)
         while (date < LocalDate.of(2027, 1, 1)) {
-            SeasonHighlights.ALL.forEach { h ->
+            TestPacks.jeongeup.highlights.forEach { h ->
                 val d = h.daysUntilPeak(date)
                 assertTrue("${h.id} @ $date 에서 음수(D$d)", d >= 0)
             }
@@ -84,14 +84,14 @@ class SeasonTest {
         Season.entries.forEach { season ->
             assertTrue(
                 "${season.label} 에 콘텐츠가 없으면 탭이 비어 보인다",
-                SeasonHighlights.of(season).isNotEmpty()
+                SeasonHighlights.of(season, TestPacks.jeongeup.highlights).isNotEmpty()
             )
         }
     }
 
     @Test
     fun `임박한 순으로 정렬된다`() {
-        val list = SeasonHighlights.upcoming(LocalDate.of(2026, 8, 4), limit = 3)
+        val list = SeasonHighlights.upcoming(LocalDate.of(2026, 8, 4), limit = 3, from = TestPacks.jeongeup.highlights)
         assertEquals(3, list.size)
         // 절정 중인 것이 먼저
         assertTrue(list.first().isPeakNow(LocalDate.of(2026, 8, 4)))

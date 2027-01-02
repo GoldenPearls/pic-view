@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -22,6 +23,7 @@ import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.data.repository.FavoriteSpots
 import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.containsTyped
 import com.youngs.picview.util.applyTopSystemBarInset
 import com.youngs.picview.util.UserLocation
 import kotlinx.coroutines.launch
@@ -61,12 +63,13 @@ class SpotPickerFragment : Fragment(R.layout.fragment_spot_picker) {
         binding.btnPickerBack.setOnClickListener { parentFragmentManager.popBackStack() }
 
         adapter = PickAdapter { spot ->
-            courseViewModel.togglePicked(spot.contentId)
+            courseViewModel.togglePicked(spot)
         }
         binding.rvPicker.adapter = adapter
         binding.rvPicker.itemAnimator = null
 
         buildFilterChips()
+        binding.etPickerSearch.doAfterTextChanged { render() }
 
         binding.btnPickerClear.setOnClickListener { courseViewModel.clearPicked() }
         binding.btnPickerDone.setOnClickListener { parentFragmentManager.popBackStack() }
@@ -128,6 +131,8 @@ class SpotPickerFragment : Fragment(R.layout.fragment_spot_picker) {
         val favorites = AppPrefs.favoriteSpots(requireContext())
         val picked = courseViewModel.pickedIds.value.orEmpty()
 
+        val query = view.etPickerSearch.text.toString()
+
         val rows = all
             .filter { spot ->
                 when (filter) {
@@ -136,6 +141,7 @@ class SpotPickerFragment : Fragment(R.layout.fragment_spot_picker) {
                     Filter.PICKED -> spot.contentId in picked
                 }
             }
+            .filter { it.title.containsTyped(query) }
             .map { spot ->
                 PickRow(
                     spot = spot,
@@ -151,6 +157,7 @@ class SpotPickerFragment : Fragment(R.layout.fragment_spot_picker) {
         view.tvPickerEmpty.setText(
             when {
                 all.isEmpty() -> R.string.picker_empty_spots
+                query.isNotBlank() -> R.string.picker_empty_search
                 filter == Filter.FAVORITE -> R.string.picker_empty_favorites
                 else -> R.string.picker_empty_picked
             }
@@ -192,7 +199,7 @@ private class PickAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val row = getItem(position)
         val context = holder.itemView.context
-        val facts = SpotFactsTable.of(row.spot.title, row.spot.contentTypeId)
+        val facts = SpotFactsTable.of(row.spot)
 
         with(holder.binding) {
             tvPickTitle.text = row.spot.title
@@ -203,7 +210,8 @@ private class PickAdapter(
             tvPickSignal.text = if (coords == null) {
                 signal
             } else {
-                "$signal · " + UserLocation.travelLine(context, coords)
+                listOf(signal, UserLocation.travelLine(context, coords))
+                    .filter { it.isNotBlank() }.joinToString(" · ")
             }
 
             tvPickFavorite.isVisible = row.favorite

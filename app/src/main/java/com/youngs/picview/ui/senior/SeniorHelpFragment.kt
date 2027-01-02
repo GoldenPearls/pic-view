@@ -16,7 +16,9 @@ import com.youngs.picview.databinding.FragmentSeniorHelpBinding
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.util.AppPrefs
 import com.youngs.picview.util.FontStep
-import com.youngs.picview.util.LatLng
+import com.youngs.picview.domain.region.RegionPacks
+import com.youngs.picview.util.CurrentRegion
+import com.youngs.picview.util.UserLocation
 
 /**
  * 시니어 도움 탭 (스펙 §17-4 탭3 / §17-7).
@@ -49,9 +51,18 @@ class SeniorHelpFragment : Fragment(R.layout.fragment_senior_help), MainActivity
 
     // ─────────────────────── 전화 ───────────────────────
 
+    /** 지역 안내소를 아는 곳은 거기로, 모르는 곳은 전국 공통 1330 으로 겁니다. */
+    private val touristNumber: String
+        get() = RegionPacks.of(CurrentRegion.value)?.touristInfo?.phone ?: KOREA_TRAVEL_NUMBER
+
     private fun setupCalls() {
+        CurrentRegion.live.observe(viewLifecycleOwner) { region ->
+            binding.tvTouristInfo.text = RegionPacks.of(region)?.touristInfo?.name
+                ?: getString(R.string.senior_korea_travel_info)
+            binding.tvTouristNumber.text = touristNumber
+        }
         binding.btnCallInfo.setOnClickListener {
-            confirmCall(getString(R.string.senior_tourist_info), TOURIST_INFO_NUMBER)
+            confirmCall(binding.tvTouristInfo.text.toString(), touristNumber)
         }
         binding.btnCall119.setOnClickListener {
             confirmCall(getString(R.string.senior_call_119), EMERGENCY_NUMBER)
@@ -78,18 +89,15 @@ class SeniorHelpFragment : Fragment(R.layout.fragment_senior_help), MainActivity
     /**
      * 현재 위치를 문자·메신저로 보낼 수 있게 공유 시트를 엽니다.
      *
-     * GPS 권한을 새로 요구하지 않도록, 지금은 마지막으로 본 촬영지 좌표를 씁니다.
-     * (위치 권한은 지도 화면에서 이미 받아 두는 구조라 중복 요청을 피합니다)
+     * 예전에는 추천 1위 촬영지를 "지금 있는 곳"으로 보냈습니다. 도움을 청하는
+     * 글이라 틀린 위치는 없느니만 못합니다. 실제 위치를 알 때만 보냅니다.
      */
     private fun shareLocation() {
-        val spot = viewModel.spotData.value?.firstOrNull()
-        val coords = spot?.let { LatLng.parseOrNull(it.mapy, it.mapx) }
-
-        val text = if (coords != null) {
+        val here = UserLocation.current()
+        val text = if (here != null) {
             getString(
                 R.string.senior_location_message,
-                spot.title,
-                "https://map.naver.com/v5/search/${Uri.encode(spot.title)}"
+                "https://www.google.com/maps?q=${here.lat},${here.lng}"
             )
         } else {
             getString(R.string.senior_location_unknown)
@@ -154,8 +162,7 @@ class SeniorHelpFragment : Fragment(R.layout.fragment_senior_help), MainActivity
     }
 
     companion object {
-        /** 정읍시 관광안내소 (스펙 §17-7) */
-        private const val TOURIST_INFO_NUMBER = "063-539-5638"
+        private const val KOREA_TRAVEL_NUMBER = "1330"
         private const val EMERGENCY_NUMBER = "119"
     }
 }

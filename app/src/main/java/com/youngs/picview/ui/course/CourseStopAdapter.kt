@@ -4,7 +4,6 @@ import android.graphics.PorterDuff
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -15,6 +14,7 @@ import com.youngs.picview.databinding.ItemCourseDayBinding
 import com.youngs.picview.databinding.ItemCourseStopBinding
 import com.youngs.picview.domain.course.CourseStop
 import com.youngs.picview.domain.guide.SiseonGuide
+import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,10 +34,21 @@ sealed interface CourseRow {
     data class Stop(val stop: CourseStop) : CourseRow
 }
 
+/** 정거장 카드에서 할 수 있는 일. */
+class CourseStopActions(
+    val open: (CourseStop) -> Unit,
+    val directions: (CourseStop) -> Unit,
+    val swap: (CourseStop) -> Unit,
+    val remove: (CourseStop) -> Unit
+)
+
 /** 빛 스케줄 타임라인. */
 class CourseStopAdapter(
-    private val onClick: (CourseStop) -> Unit
+    private val actions: CourseStopActions
 ) : ListAdapter<CourseRow, RecyclerView.ViewHolder>(DIFF) {
+
+    /** 바꾸기·빼기를 보일지. 되살릴 조건이 없는 옛 저장 코스는 못 고칩니다. */
+    var editable: Boolean = false
 
     class DayViewHolder(val binding: ItemCourseDayBinding) :
         RecyclerView.ViewHolder(binding.root)
@@ -93,16 +104,15 @@ class CourseStopAdapter(
             tvStopTime.setTextColor(phaseColor)
 
             tvStopTitle.text = stop.spot.title
-            tvStopScore.text = stop.spot.score.toString()
-            tvStopScore.isVisible = stop.spot.score > 0
+            val stay = Duration.between(stop.arriveAt, stop.leaveAt).toMinutes()
+            tvStopStay.text = context.getString(
+                R.string.course_stop_stay,
+                stop.arriveAt.format(TIME), stop.leaveAt.format(TIME), stay
+            ) + stop.sky?.sky?.takeIf { it.falls }?.let { " · ${it.fallName} 예보" }.orEmpty()
 
             // 노드 색 = 그 시간의 빛 색. 타임라인을 훑기만 해도 하루 흐름이 보입니다.
             viewStopNode.background?.mutate()
                 ?.setColorFilter(phaseColor, PorterDuff.Mode.SRC_IN)
-
-            // 축이 빛 구간의 이름을 직접 말합니다(시안 — 여명·골든아워·석양).
-            tvStopPhaseWord.text = stop.phase.shortLabel
-            tvStopPhaseWord.setTextColor(phaseColor)
 
             // 관광공사 API 대표 사진 그대로.
             Glide.with(ivStopPhoto)
@@ -116,14 +126,13 @@ class CourseStopAdapter(
             // 날짜 줄이나 목록 끝에서 선이 허공으로 뻗으면 잘린 것처럼 보입니다.
             viewStopLine.isVisible = currentList.getOrNull(position + 1) is CourseRow.Stop
 
-            tvStopPhase.text = "${stop.phase.label} · ${stop.facts.facing.phraseLabel}"
-            tvStopPhase.setTextColor(phaseColor)
+            tvStopPhase.text = "${stop.phaseLabel} · ${stop.facts.facing.phraseLabel}"
+            // 흰 글씨가 얹히므로 같은 계열의 짙은 짝을 씁니다.
             tvStopPhase.background?.mutate()?.setColorFilter(
-                ColorUtils.setAlphaComponent(phaseColor, PHASE_BADGE_ALPHA),
-                PorterDuff.Mode.SRC_IN
+                ContextCompat.getColor(context, stop.phase.heroColorRes), PorterDuff.Mode.SRC_IN
             )
 
-            tvStopReason.text = stop.reason
+            tvStopReason.text = stop.note
 
             // 구도는 카메라 오버레이의 세 종류가 아니라 시선 가이드의 열
             // 구도에서 고릅니다. 세 종류로는 "야간 · 문화시설" 세 칸이
@@ -133,16 +142,22 @@ class CourseStopAdapter(
             val guide = SiseonGuide.byId(SiseonGuide.guideIdFor(stop.facts, stop.phase))
             tvStopGuide.text = context.getString(R.string.course_guide_format, guide.title)
 
-            if (stop.travelMinutes > 0) {
-                tvStopTravel.isVisible = true
-                tvStopTravel.text = context.getString(
-                    R.string.course_travel_format, stop.travelMinutes, stop.travelKm
-                )
-            } else {
-                tvStopTravel.isVisible = false
-            }
+            val firstStop = currentList.indexOfFirst { it is CourseRow.Stop }
+            rowStopTravel.isVisible = stop.travelMinutes > 0
+            tvStopTravel.text = context.getString(
+                if (position == firstStop) R.string.course_travel_first
+                else R.string.course_travel_format,
+                stop.travelMinutes, stop.travelKm
+            )
 
-            root.setOnClickListener { onClick(stop) }
+            val stopCount = currentList.count { it is CourseRow.Stop }
+            btnStopSwap.isVisible = editable
+            btnStopRemove.isVisible = editable && stopCount > 1
+
+            cardStop.setOnClickListener { actions.open(stop) }
+            btnStopDirections.setOnClickListener { actions.directions(stop) }
+            btnStopSwap.setOnClickListener { actions.swap(stop) }
+            btnStopRemove.setOnClickListener { actions.remove(stop) }
         }
     }
 
@@ -153,9 +168,6 @@ class CourseStopAdapter(
         private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         private val DATE: DateTimeFormatter =
             DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
-
-        /** 빛 색을 배지 배경으로 쓸 때의 투명도(0~255). */
-        private const val PHASE_BADGE_ALPHA = 38
 
         /**
          * 정거장 목록에 날짜 줄을 끼워 넣습니다.

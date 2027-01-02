@@ -43,7 +43,7 @@
             android:layout_marginStart="@dimen/space_s"
             android:layout_weight="1"
             android:text="@string/mission_title"
-            android:textAppearance="@style/Text.Title" />
+            style="@style/Text.Title" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -284,7 +284,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/mission_fact_time"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
 
                             <TextView
                                 android:id="@+id/tv_today_time"
@@ -309,7 +309,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/mission_fact_guide"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
 
                             <TextView
                                 android:id="@+id/tv_today_guide"
@@ -334,7 +334,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/mission_fact_light"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="10sp" />
+                                android:textSize="@dimen/text_caption" />
 
                             <TextView
                                 android:id="@+id/tv_today_light"

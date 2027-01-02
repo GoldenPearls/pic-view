@@ -18,6 +18,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ActivityPhotoViewerBinding
+import com.youngs.picview.domain.region.PlaceRegion
 import com.youngs.picview.databinding.ItemPhotoPageBinding
 import com.youngs.picview.ui.base.BaseActivity
 import com.youngs.picview.ui.frame.PhotoFrameActivity
@@ -98,7 +99,13 @@ class PhotoViewerActivity : BaseActivity() {
         binding.btnViewerFrame.setOnClickListener {
             val photo = photos.getOrNull(binding.vpPhotos.currentItem) ?: return@setOnClickListener
             startActivity(
-                PhotoFrameActivity.intent(this, Uri.parse(photo.uri), place, photo.takenAt)
+                PhotoFrameActivity.intent(
+                    this, Uri.parse(photo.uri), place, photo.takenAt,
+                    PlaceRegion(
+                        intent.getStringExtra(EXTRA_REGION_KEY).orEmpty(),
+                        intent.getStringExtra(EXTRA_REGION_NAME).orEmpty()
+                    )
+                )
             )
         }
         binding.btnViewerDelete.setOnClickListener { confirmDelete() }
@@ -201,12 +208,16 @@ class PhotoViewerActivity : BaseActivity() {
          * @param takenAt 각 사진을 찍은 시각(epoch millis). [uris] 와 같은 길이.
          * @param start 처음에 펼칠 사진의 번호
          */
+        private const val EXTRA_REGION_KEY = "REGION_KEY"
+        private const val EXTRA_REGION_NAME = "REGION_NAME"
+
         fun intent(
             context: Context,
             photoIds: List<Long>,
             uris: List<String>,
             takenAt: List<Long>,
             place: String,
+            region: PlaceRegion,
             start: Int
         ) = Intent(context, PhotoViewerActivity::class.java).apply {
             putExtra(EXTRA_IDS, photoIds.toLongArray())
@@ -214,6 +225,8 @@ class PhotoViewerActivity : BaseActivity() {
             putExtra(EXTRA_TAKEN_AT, takenAt.toLongArray())
             putExtra(EXTRA_PLACE, place)
             putExtra(EXTRA_START, start)
+            putExtra(EXTRA_REGION_KEY, region.key)
+            putExtra(EXTRA_REGION_NAME, region.name)
         }
     }
 }

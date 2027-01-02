@@ -22,21 +22,36 @@ enum class SkyState(val label: String, val emoji: String) {
     SNOW("눈", "❄"),
     SHOWER("소나기", "🌦");
 
+    /** 비나 눈이 오는지. */
+    val falls: Boolean get() = this == RAIN || this == SLEET || this == SNOW || this == SHOWER
+
+    /** 젖는 날인지. 눈은 그 자체가 찍을 거리라 실내로 피하게 하지 않습니다. */
+    val isWet: Boolean get() = falls && this != SNOW
+
+    /** 해가 구름에 가려 골든아워의 색이 나오지 않는지. */
+    val hidesSun: Boolean get() = falls || this == CLOUDY
+
+    /** 문장에 넣는 이름. "비나 눈 예보" */
+    val fallName: String get() = if (this == SLEET) "비나 눈" else label
+
     companion object {
         /**
-         * @param pty 강수형태 코드 (0 없음 / 1 비 / 2 비·눈 / 3 눈 / 4 소나기)
+         * 모르면 null 입니다. 예전에는 값이 없어도 "맑음"이라고 했습니다.
+         *
+         * @param pty 강수형태 코드 (0 없음 / 1 비 / 2 비·눈 / 3 눈 / 4 소나기 /
+         *            5 빗방울 / 6 빗방울·눈날림 / 7 눈날림)
          * @param sky 하늘상태 코드 (1 맑음 / 3 구름많음 / 4 흐림)
          */
-        fun of(pty: String?, sky: String?): SkyState = when (pty) {
-            "1" -> RAIN
-            "2" -> SLEET
-            "3" -> SNOW
+        fun of(pty: String?, sky: String?): SkyState? = when (pty) {
+            "1", "5" -> RAIN
+            "2", "6" -> SLEET
+            "3", "7" -> SNOW
             "4" -> SHOWER
             else -> when (sky) {
                 "1" -> CLEAR
                 "3" -> PARTLY
                 "4" -> CLOUDY
-                else -> CLEAR
+                else -> null
             }
         }
     }

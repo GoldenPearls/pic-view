@@ -39,7 +39,7 @@
         android:paddingTop="@dimen/space_m"
         android:paddingBottom="5dp"
         android:textColor="@color/white"
-        android:textSize="10sp"
+        android:textSize="@dimen/text_caption"
         android:textStyle="bold"
         tools:text="대칭 · 저녁 사광" />
 </com.google.android.material.card.MaterialCardView>

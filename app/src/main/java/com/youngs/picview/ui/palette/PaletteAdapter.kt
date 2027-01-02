@@ -11,16 +11,16 @@ import com.youngs.picview.databinding.ItemPaletteBinding
 import com.youngs.picview.domain.palette.ColorPalette
 
 /**
- * 정읍 색감 팔레트 목록.
+ * 색감 팔레트 목록.
  *
  * 색 조각만 보여 주면 "주황 필터"가 되고, 이름만 보여 주면 무슨 색인지
  * 모릅니다. 둘을 같이 두어야 고르는 행위가 "어디의 색으로 담을까"가 됩니다.
  */
 class PaletteAdapter(
+    private val palettes: List<ColorPalette>,
     private val onPick: (ColorPalette) -> Unit
 ) : RecyclerView.Adapter<PaletteAdapter.Holder>() {
 
-    private val palettes = ColorPalette.entries
     private var selected = 0
 
     class Holder(val binding: ItemPaletteBinding) : RecyclerView.ViewHolder(binding.root)

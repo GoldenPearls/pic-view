@@ -15,6 +15,7 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import com.google.android.material.chip.Chip
 import com.youngs.picview.R
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.data.repository.DiaryRepository
 import com.youngs.picview.databinding.FragmentMissionBinding
 import com.youngs.picview.domain.mission.MissionProgress
@@ -92,7 +93,7 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
      */
     private fun renderSummary(list: List<MissionProgress>) {
         val scenes = list.sumOf { it.current }
-        val total = Missions.totalScenes
+        val total = list.sumOf { it.target }
         binding.tvMissionSummary.text = getString(R.string.mission_scene_count, scenes, total)
 
         val percent = if (total == 0) 0 else scenes * 100 / total
@@ -130,7 +131,7 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
                         text = getString(R.string.mission_tally, type.label, count)
                         isClickable = false
                         isCheckable = false
-                        setChipBackgroundColorResource(R.color.scrim_soft)
+                        setChipBackgroundColorResource(R.color.maple_800)
                         setTextColor(ContextCompat.getColor(requireContext(), R.color.white))
                         chipStrokeWidth = 0f
                         textSize = 11f
@@ -204,6 +205,8 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
 
     // ─────────────────────── 필터 ───────────────────────
 
+    private val missionsHere = Missions.forRegion(CurrentRegion.value.key)
+
     private fun buildFilterChips() {
         val group = binding.chipsMissionFilter
         group.removeAllViews()
@@ -212,7 +215,7 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
         // 미션이 하나도 없는 유형은 칩을 만들지 않습니다. 눌러도 빈 목록이
         // 나오는 칩은 화면만 늘립니다.
         MissionType.entries
-            .filter { type -> Missions.ALL.any { it.type == type } }
+            .filter { type -> missionsHere.any { it.type == type } }
             .forEach { group.addView(filterChip(it, it.label, checked = false)) }
     }
 
@@ -242,7 +245,7 @@ class MissionFragment : Fragment(R.layout.fragment_mission) {
         for (i in 0 until group.childCount) {
             val chip = group.getChildAt(i) as Chip
             val chipType = if (i == 0) null else MissionType.entries
-                .filter { t -> Missions.ALL.any { it.type == t } }[i - 1]
+                .filter { t -> missionsHere.any { it.type == t } }[i - 1]
             chip.isChecked = chipType == type
         }
         applyFilter()
@@ -268,7 +271,7 @@ class MissionViewModel(app: Application) : AndroidViewModel(app) {
     private val days = repository.observeDays().asLiveData()
 
     val progress: LiveData<List<MissionProgress>> =
-        days.map { list -> Missions.progress(list.flatMap { it.visits }) }
+        days.map { list -> Missions.progress(list.flatMap { it.visits }, CurrentRegion.value.key) }
 
     /** 서로 다른 촬영지 수. 미션과 달리 사진이 없어도 셉니다(다녀온 것은 사실). */
     val placeCount: LiveData<Int> =

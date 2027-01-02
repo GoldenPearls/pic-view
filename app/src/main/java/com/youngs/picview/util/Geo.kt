@@ -54,6 +54,18 @@ fun estimateTravelMinutes(straightLineKm: Double, mode: TravelMode): Int {
 }
 
 /**
+ * 차로 몇 시간인지 말해도 되는 거리인지.
+ *
+ * 이동 시간은 근교 도로를 기준으로 어림한 값입니다. 두 시간을 넘으면
+ * 고속도로나 배·비행기를 타게 되어 "차로 7시간" 같은 틀린 말이 됩니다.
+ * 바다 건너인지는 알 수 없으므로, 그때는 시간 대신 직선거리만 말합니다.
+ */
+fun canEstimateDrive(straightLineKm: Double): Boolean =
+    estimateTravelMinutes(straightLineKm, TravelMode.CAR) <= MAX_DRIVE_MINUTES
+
+private const val MAX_DRIVE_MINUTES = 120
+
+/**
  * 직선거리 대비 실제 도로 거리 배수.
  * 정읍 시내·근교 기준으로 잡은 값이라 시외로 나가면 오차가 커집니다.
  */

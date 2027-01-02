@@ -107,7 +107,7 @@ class VisitedViewModel(app: Application) : AndroidViewModel(app) {
  * 방문 기록에는 좌표가 없어서 상세로 넘길 때 최소 정보만 채웁니다.
  * 상세 화면은 contentId 로 사진·개요를 다시 받아오므로 표시에는 문제가 없습니다.
  */
-private fun VisitLogEntity.toSpotItem() = SpotItem(
+fun VisitLogEntity.toSpotItem() = SpotItem(
     contentId = contentId,
     contentTypeId = null,
     title = title,
@@ -115,7 +115,10 @@ private fun VisitLogEntity.toSpotItem() = SpotItem(
     tip = "",
     imageUrl = imageUrl,
     mapx = "",
-    mapy = ""
+    mapy = "",
+    classCode = classCode,
+    regionKey = regionKey,
+    regionName = regionName
 ).apply { this.score = this@toSpotItem.score }
 
 /**
@@ -164,9 +167,8 @@ private class VisitedAdapter(
 
         with(holder.binding) {
             tvVisitedTitle.text = item.title
-            val when_ = context.getString(
-                R.string.visited_when, at.format(WHEN), phase?.label.orEmpty()
-            )
+            val when_ = listOf(item.regionName, at.format(WHEN), phase?.label.orEmpty())
+                .filter { it.isNotBlank() }.joinToString(" · ")
             tvVisitedWhen.text = if (place.count > 1) {
                 "$when_ · " + context.getString(R.string.visited_times, place.count)
             } else when_

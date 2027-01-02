@@ -35,7 +35,7 @@
         android:paddingTop="@dimen/space_m"
         android:paddingBottom="6dp"
         android:textColor="@color/white"
-        android:textSize="11sp"
+        android:textSize="@dimen/text_caption"
         android:textStyle="bold"
         tools:text="사진 프레임 · 9월 9일" />
 </com.google.android.material.card.MaterialCardView>

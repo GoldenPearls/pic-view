@@ -1,54 +1,53 @@
 package com.youngs.picview.ui.home
 
-import com.youngs.picview.util.applyTopSystemBarInset
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import com.youngs.picview.domain.light.LightPhase
-import com.youngs.picview.domain.light.SunEvent
-import com.youngs.picview.domain.light.SunTimes
-import com.youngs.picview.util.byBatchim
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
 import com.youngs.picview.databinding.FragmentHomeBinding
+import com.youngs.picview.databinding.ItemQuickActionBinding
+import com.youngs.picview.domain.guide.SiseonGuide
+import com.youngs.picview.domain.light.SunTimes
+import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.calendar.CalendarFragment
 import com.youngs.picview.ui.detail.DetailFragment
+import com.youngs.picview.ui.guide.SiseonGuideActivity
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.map.MapFragment
+import com.youngs.picview.ui.mission.MissionFragment
+import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.ui.region.bindRegionTitle
+import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.SpotBookmark
+import com.youngs.picview.util.UserLocation
+import com.youngs.picview.util.applyTopSystemBarInset
+import com.youngs.picview.util.byBatchim
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
-import android.graphics.PorterDuff
-import android.view.ViewGroup
-import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
-import com.youngs.picview.databinding.ItemQuickActionBinding
-import com.youngs.picview.ui.mission.MissionFragment
-import android.widget.Toast
-import androidx.lifecycle.lifecycleScope
-import com.youngs.picview.domain.guide.SiseonGuide
-import com.youngs.picview.domain.spot.SpotFactsTable
-import com.youngs.picview.ui.guide.SiseonGuideActivity
-import com.youngs.picview.ui.model.SpotItem
-import com.youngs.picview.util.SpotBookmark
-import kotlinx.coroutines.launch
 
 /**
- * 홈 — "지금 빛이 어떤가"를 첫 화면에서 답합니다.
+ * 홈 — "오늘 어디로 갈까"를 사진 한 장으로 답합니다.
  *
- * 시안의 홈은 AI 캐릭터 인사말이 히어로였지만, 출사 앱에서 사용자가
- * 앱을 여는 이유는 하나입니다. 지금 나가야 하는지 아닌지.
- * 그래서 히어로를 현재 빛 구간 + 다음 골든아워 카운트다운으로 바꿨습니다.
+ * 첫 화면은 추천 1위 장소의 사진과 이유, 도착 시각이 채웁니다. 다른 후보,
+ * 바로 가기, 오늘의 빛, 날씨는 그 아래에서 이어집니다.
  */
 class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
 
@@ -57,72 +56,157 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
 
     private val viewModel: MainViewModel by activityViewModels()
 
-    /** 지금 목록의 맨 위 장소. 시선 가이드가 이 장소의 말로 시작합니다. */
+    private lateinit var nextAdapter: HomeSpotAdapter
+
+    /** 추천 1위. 큰 사진의 주인공이고 시선 가이드도 이 장소의 말로 시작합니다. */
     private var topSpot: SpotItem? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentHomeBinding.bind(view)
 
-        applyTopInset()
+        binding.scrollHome.applyTopSystemBarInset()
+        binding.tvHomeBrand.bindRegionTitle(this)
         renderDate()
         setupActions()
-        setupBestSpots()
-        renderLight()
+        observe()
     }
 
-    private fun applyTopInset() {
-        binding.scrollHome.applyTopSystemBarInset()
+    /** 시각과 찜은 다른 화면에 다녀오는 사이 달라집니다. */
+    override fun onResume() {
+        super.onResume()
+        renderTimes()
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && _binding != null) renderTimes()
     }
 
     private fun renderDate() {
         binding.tvHomeDate.text = LocalDate.now()
-            .format(
-                DateTimeFormatter.ofPattern(
-                    getString(R.string.course_date_format), Locale.KOREAN
-                )
-            )
-        // 날짜 알약을 누르면 촬영 캘린더로 — 시안의 헤더 동선입니다.
-        binding.cardHomeDate.setOnClickListener {
+            .format(DateTimeFormatter.ofPattern(getString(R.string.home_date_format), Locale.KOREAN))
+        binding.tvHomeDate.setOnClickListener {
             (activity as? MainActivity)?.pushScreen(CalendarFragment())
         }
     }
 
-    // ─────────────────────── 지금의 빛 ───────────────────────
+    private fun observe() {
+        nextAdapter = HomeSpotAdapter(sunTimes = { viewModel.sunTimes }, onClick = ::openDetail)
+        binding.rvHomeBest.adapter = nextAdapter
+
+        viewModel.spotData.observe(viewLifecycleOwner) { spots ->
+            // 홈은 사진으로 고르는 화면이라 사진 없는 곳은 탐색에만 둡니다.
+            // 지역에 사진이 하나도 없을 때만 그대로 보여 줍니다.
+            val all = spots.orEmpty()
+            val best = all.filter { it.imageUrl.isNotBlank() }.ifEmpty { all }.take(1 + NEXT_COUNT)
+            topSpot = best.firstOrNull()
+            // 순서가 바뀌면 목록이 직전 첫 칸을 붙잡고 따라가 밀린 채 시작합니다.
+            nextAdapter.submitList(best.drop(1)) { _binding?.rvHomeBest?.scrollToPosition(0) }
+            binding.layoutHomeBest.isVisible = best.size > 1
+            renderHeroPhoto()
+            renderTimes()
+        }
+        viewModel.isLoading.observe(viewLifecycleOwner) { renderTimes() }
+        viewModel.loadFailed.observe(viewLifecycleOwner) { renderHero() }
+        viewModel.goldenHourData.observe(viewLifecycleOwner) { renderTimes() }
+        UserLocation.latLng.observe(viewLifecycleOwner) { renderHero() }
+
+        // 날씨는 저마다 다른 때 도착합니다. 도착하는 대로 다시 그립니다.
+        viewModel.temperatureC.observe(viewLifecycleOwner) { renderWeather() }
+        viewModel.skyState.observe(viewLifecycleOwner) { renderWeather() }
+        viewModel.hourlyTemps.observe(viewLifecycleOwner) { renderWeather() }
+    }
+
+    private fun renderTimes() {
+        renderHero()
+        renderLight()
+        renderWeather()
+        nextAdapter.notifyItemRangeChanged(0, nextAdapter.itemCount)
+    }
+
+    // ─────────────────────── 오늘 갈 만한 곳 ───────────────────────
+
+    private fun renderHeroPhoto() {
+        val url = topSpot?.imageUrl.orEmpty()
+        if (url.isBlank()) {
+            // 사진이 없는 곳은 카드의 빛 색이 그대로 바탕이 됩니다.
+            Glide.with(this).clear(binding.ivHomeHero)
+            return
+        }
+        Glide.with(this).load(url).centerCrop()
+            .transition(DrawableTransitionOptions.withCrossFade(200))
+            .into(binding.ivHomeHero)
+    }
+
+    private fun renderHero() {
+        val spot = topSpot
+        val context = requireContext()
+
+        binding.cardHomeHero.setCardBackgroundColor(
+            ContextCompat.getColor(
+                context,
+                // 사진이 없는 곳은 지금의 빛 색 위에 흰 글씨로, 고르는 중에는 조용한 바탕으로.
+                if (spot != null) viewModel.sunTimes.phaseNow().heroColorRes else R.color.bg_card_muted
+            )
+        )
+        binding.layoutHeroSpot.isVisible = spot != null
+        binding.layoutHeroStatus.isVisible = spot == null
+        binding.cardHomeHero.isClickable = spot != null
+
+        if (spot == null) {
+            val failed = viewModel.loadFailed.value == true
+            // 아직 한 번도 못 받은 것과, 받았는데 비어 있는 것은 다른 말입니다.
+            val waiting = !failed &&
+                (viewModel.isLoading.value == true || viewModel.spotData.value == null)
+            binding.progressHome.isVisible = waiting
+            binding.btnHeroRetry.isVisible = !waiting
+            binding.tvHeroStatus.setText(
+                when {
+                    waiting -> R.string.home_hero_loading
+                    failed -> R.string.home_hero_failed
+                    else -> R.string.home_hero_empty
+                }
+            )
+            return
+        }
+
+        val facts = SpotFactsTable.of(spot)
+        binding.tvHeroTitle.text = spot.title
+        binding.tvHeroReason.text = facts.note
+        binding.tvHeroTime.text = arriveText(context, viewModel.sunTimes, facts.bestPhase)
+
+        val travel = LatLng.parseOrNull(spot.mapy, spot.mapx)
+            ?.let { UserLocation.travelLine(context, it) }.orEmpty()
+        binding.tvHeroTravel.isVisible = travel.isNotEmpty()
+        binding.tvHeroTravel.text = travel
+
+        binding.btnHeroFavorite.setImageResource(
+            if (SpotBookmark.isSaved(context, spot.contentId)) R.drawable.ic_heart_filled
+            else R.drawable.ic_heart
+        )
+    }
+
+    // ─────────────────────── 오늘의 빛 ───────────────────────
 
     private fun renderLight() {
         val sun = viewModel.sunTimes
         val now = LocalTime.now()
-        val phase = sun.phaseAt(now)
-
-        // 카드 바탕도 지금의 빛을 따라갑니다. 붉은 카드가 "야간"이라고
-        // 말하고 있으면 글자와 색이 서로 다른 말을 합니다.
-        binding.cardLight.setCardBackgroundColor(
-            ContextCompat.getColor(requireContext(), phase.heroColorRes)
-        )
-
-        binding.tvLightNow.text = buildNowLine(sun, now)
-        binding.tvLightPhase.text = buildPhaseHeadline(phase)
-        binding.tvLightHint.text = getString(R.string.home_subject_line, phase.subject)
 
         binding.viewDayLight.sunTimes = sun
-
-        renderNextShoot(sun, now)
+        binding.viewDayLight.nowTime = now
+        binding.tvLightNow.text = lightLine(sun, now)
         renderDaylight(sun)
-        renderWeather()
     }
 
-    /**
-     * "지금은 **야간**이에요." — 구간 이름만 색을 올립니다.
-     *
-     * 문장 전체가 한 색이면 눈이 왼쪽부터 읽어 내려가야 답을 만납니다.
-     * 정작 궁금한 낱말은 가운데 하나뿐이라 그것만 띄웁니다.
-     *
-     * 어미는 받침에 따라 갈립니다. "야간이에요" 와 "일출 골든아워예요" 를
-     * 하나로 고정하면 여덟 구간 중 절반이 어색해집니다.
-     */
-    private fun buildPhaseHeadline(phase: LightPhase): CharSequence {
-        val text = getString(
+    /** "지금은 오전이에요. 다음 황금시간은 오늘 16:26" */
+    private fun lightLine(sun: SunTimes, now: LocalTime): String {
+        val next = sun.nextGolden(now) ?: return getString(
+            if (viewModel.isLoading.value == true) R.string.home_sun_loading
+            else R.string.course_sun_unknown
+        )
+        val phase = sun.phaseAt(now)
+        val head = getString(
             R.string.home_is_now,
             phase.label,
             phase.label.byBatchim(
@@ -130,65 +214,10 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
                 getString(R.string.home_copula_plain)
             )
         )
-        val start = text.indexOf(phase.label)
-        if (start < 0) return text
-
-        return SpannableString(text).apply {
-            setSpan(
-                ForegroundColorSpan(ContextCompat.getColor(requireContext(), R.color.hero_accent)),
-                start, start + phase.label.length,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-        }
-    }
-
-    /** "지금 20:20 · 일몰 후 58분" — 앞의 점은 살아 있는 관측이라는 표시입니다. */
-    private fun buildNowLine(sun: SunTimes, now: LocalTime): String {
-        val head = "● " + getString(R.string.home_now_at, now.format(HOUR_MINUTE))
-        val gap = sun.nearestEvent(now) ?: return head
-
-        val text = durationText(gap.minutes)
-        val tail = when {
-            gap.event == SunEvent.SUNRISE && gap.isBefore -> R.string.home_gap_before_sunrise
-            gap.event == SunEvent.SUNRISE -> R.string.home_gap_after_sunrise
-            gap.isBefore -> R.string.home_gap_before_sunset
-            else -> R.string.home_gap_after_sunset
-        }
-        return "$head · " + getString(tail, text)
-    }
-
-    /**
-     * 다음 출사 적기.
-     *
-     * 문장과 남은 시간을 나눠 답니다. 문장은 "언제 무엇을", 알약은 "얼마나
-     * 남았나" 입니다. 둘을 한 줄에 합치면 길어져서 정작 시각이 안 읽힙니다.
-     */
-    private fun renderNextShoot(sun: SunTimes, now: LocalTime) {
-        val next = sun.nextGolden(now)
-        if (next == null) {
-            binding.tvLightNext.isVisible = false
-            binding.tvNextGolden.text = getString(R.string.course_sun_unknown)
-            return
-        }
-
-        binding.tvLightNext.isVisible = true
-        binding.tvLightNext.text = getString(
-            R.string.home_next_shoot,
-            getString(
-                if (next.isTomorrow) R.string.home_next_tomorrow else R.string.home_next_today
-            ),
-            next.start.format(HOUR_MINUTE),
-            getString(
-                if (next.phase == LightPhase.SUNRISE) R.string.home_next_tail_sunrise
-                else R.string.home_next_tail_sunset
-            )
+        val day = getString(
+            if (next.isTomorrow) R.string.home_next_tomorrow else R.string.home_next_today
         )
-
-        binding.tvNextGolden.text = if (sun.phaseAt(now).isGolden) {
-            getString(R.string.course_golden_now)
-        } else {
-            getString(R.string.home_until_shoot, durationText(next.minutesAway))
-        }
+        return head + " " + getString(R.string.home_next_golden_at, day, next.start.hhmm())
     }
 
     /** 낮 길이. 일출·일몰이 다 있을 때만 보입니다. */
@@ -224,43 +253,27 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
                 start, start + duration.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
             setSpan(
-                StyleSpan(android.graphics.Typeface.BOLD),
+                StyleSpan(Typeface.BOLD),
                 start, start + duration.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
     }
 
-    /** 한 시간이 안 되면 "분"만 씁니다. "0시간 58분"은 읽는 데 방해가 됩니다. */
-    private fun durationText(minutes: Long): String = if (minutes >= 60) {
-        getString(R.string.home_duration_hm, minutes / 60, minutes % 60)
-    } else {
-        getString(R.string.home_duration_m, minutes)
-    }
+    // ─────────────────────── 날씨 ───────────────────────
 
-    /**
-     * 기온 · 체감 · 습도.
-     *
-     * 셋을 한 줄에 둡니다. 기온만으로는 "삼각대 들고 30분 서 있을 만한가"가
-     * 안 나옵니다. 여름엔 습도가, 겨울엔 바람이 그 답을 바꿉니다.
-     */
     private fun renderWeather() {
         val temp = viewModel.temperatureC.value
         val feels = viewModel.feelsLikeC.value
-        val humidity = viewModel.humidityPercent.value
+        val row = binding.statWeather
 
-        binding.statWeather.tvWeatherTemp.text = temp?.let { "${it.roundToInt()}℃" } ?: "—"
-        binding.statWeather.tvWeatherFeels.text = feels?.let { "${it.roundToInt()}℃" } ?: "—"
-        binding.statWeather.tvWeatherHumidity.text =
-            humidity?.let { "${it.roundToInt()}%" } ?: "—"
+        row.root.isVisible = temp != null || viewModel.skyState.value != null
+        row.tvWeatherTemp.text = degrees(temp)
+        row.tvWeatherSky.text =
+            weatherLine(requireContext(), viewModel.skyState.value, feels, viewModel.humidityPercent.value)
+        row.tvWeatherNote.text = weatherNote(temp, feels)
+        row.tvWeatherNote.isVisible = temp != null && feels != null
 
-        binding.statWeather.tvWeatherNote.text = weatherNote(temp, feels)
-        binding.statWeather.tvWeatherNote.isVisible = temp != null && feels != null
-
-        binding.statWeather.viewTempCurve.temps = viewModel.hourlyTemps.value.orEmpty()
-
-        val sky = viewModel.skyState.value
-        binding.tvLightSky.isVisible = sky != null
-        if (sky != null) binding.tvLightSky.text = "${sky.emoji} ${sky.label}"
+        binding.viewTempCurve.temps = viewModel.hourlyTemps.value.orEmpty()
     }
 
     /**
@@ -281,93 +294,46 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
         }
     }
 
-    // ─────────────────────── 목록 ───────────────────────
-
-    private fun setupBestSpots() {
-        val adapter = HomeSpotAdapter(
-            sunTimes = { viewModel.sunTimes },
-            onClick = { spot ->
-                (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(spot))
-            },
-            onPlanClick = { spot -> savePlan(spot) }
-        )
-        binding.rvHomeBest.adapter = adapter
-
-        viewModel.spotData.observe(viewLifecycleOwner) { spots ->
-            val best = spots.orEmpty().take(BEST_COUNT)
-            adapter.submitList(best)
-            topSpot = best.firstOrNull()
-            renderLight()
-        }
-
-        viewModel.isLoading.observe(viewLifecycleOwner) { loading ->
-            binding.progressHome.isVisible = loading
-        }
-
-        viewModel.goldenHourData.observe(viewLifecycleOwner) { renderLight() }
-
-        // 예보는 실황·촬영지보다 늦게 도착할 수 있습니다. 도착하면 다시 그립니다.
-        viewModel.hourlyTemps.observe(viewLifecycleOwner) { renderWeather() }
-    }
+    // ─────────────────────── 이동 ───────────────────────
 
     private fun setupActions() {
+        binding.cardHomeHero.setOnClickListener { topSpot?.let(::openDetail) }
+        binding.btnHeroFavorite.setOnClickListener { topSpot?.let(::toggleFavorite) }
+        binding.btnHeroRetry.setOnClickListener { (activity as? MainActivity)?.reloadData() }
         binding.tvHomeBestMore.setOnClickListener { goToTab(R.id.tab_explore) }
-
-        // 시선 가이드로. 맨 위 추천 장소가 있으면 그 장소의 빛·구도로
-        // 시작하고, 없으면 가이드의 기본 장면으로 엽니다.
-        val openGuide = View.OnClickListener {
-            val spot = topSpot
-            val intent = if (spot != null) {
-                val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
-                SiseonGuideActivity.intent(
-                    requireContext(),
-                    spotTitle = spot.title,
-                    contextId = SiseonGuide.contextIdFor(facts.bestPhase),
-                    guideId = SiseonGuide.guideIdFor(facts)
-                )
-            } else {
-                SiseonGuideActivity.intent(requireContext())
-            }
-            startActivity(intent)
-        }
-        binding.cardGuideEntry.setOnClickListener(openGuide)
-        binding.btnGuideOpen.setOnClickListener(openGuide)
-
-        // 배너 제목에서 "시선 가이드" 낱말만 주황으로(시안 표기).
-        // 문장 전체가 한 색이면 어디를 누르라는 건지 눈이 다시 찾아야 합니다.
-        val bannerTitle = getString(R.string.home_guide_title)
-        val highlight = getString(R.string.home_guide_highlight)
-        val start = bannerTitle.indexOf(highlight)
-        if (start >= 0) {
-            binding.tvGuideBannerTitle.text = SpannableString(bannerTitle).apply {
-                setSpan(
-                    ForegroundColorSpan(
-                        ContextCompat.getColor(requireContext(), R.color.maple_500)
-                    ),
-                    start, start + highlight.length,
-                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }
-        }
-
+        binding.cardGuideEntry.setOnClickListener { openGuide() }
         buildQuickActions()
     }
 
-    /**
-     * 카드의 "담아 두기" — 그 장소를 찜합니다.
-     *
-     * 예전에는 한 곳짜리 코스를 만들어 코스 목록에 넣었습니다. 담은 곳들이
-     * 모여 한 계획이 되는 것이 아니라 저장할 때마다 따로 놀았습니다.
-     * 지금은 찜 하나로 모이고, 코스 탭의 '직접 고르기'에서 그 찜한 곳을
-     * 골라 담으면 순서는 빛이 세웁니다.
-     */
-    private fun savePlan(spot: SpotItem) {
+    private fun openDetail(spot: SpotItem) {
+        (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(spot))
+    }
+
+    private fun toggleFavorite(spot: SpotItem) {
         val added = SpotBookmark.toggle(requireContext(), spot)
+        renderHero()
         Toast.makeText(
             requireContext(),
             if (added) R.string.bookmark_added else R.string.bookmark_removed,
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    /** 시선 가이드. 추천 장소가 있으면 그 장소의 빛·구도로 시작합니다. */
+    private fun openGuide() {
+        val spot = topSpot
+        val intent = if (spot != null) {
+            val facts = SpotFactsTable.of(spot)
+            SiseonGuideActivity.intent(
+                requireContext(),
+                spotTitle = spot.title,
+                contextId = SiseonGuide.contextIdFor(facts.bestPhase),
+                guideId = SiseonGuide.guideIdFor(facts)
+            )
+        } else {
+            SiseonGuideActivity.intent(requireContext())
+        }
+        startActivity(intent)
     }
 
     /**
@@ -388,16 +354,16 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
         // 두 개가 됩니다. 대신 이 화면의 주 행동인 빛 스케줄을 첫 칸에 둡니다.
         val actions = listOf(
             QuickAction(
-                R.drawable.qa_course, R.string.home_qa_course, R.string.home_qa_course_desc
+                R.drawable.qa_course, R.string.home_qa_course
             ) { goToTab(R.id.tab_course) },
             QuickAction(
-                R.drawable.qa_map, R.string.home_open_map, R.string.home_qa_map_desc
+                R.drawable.qa_map, R.string.home_open_map
             ) { (activity as? MainActivity)?.pushScreen(MapFragment()) },
             QuickAction(
-                R.drawable.qa_calendar, R.string.home_qa_calendar, R.string.home_qa_calendar_desc
+                R.drawable.qa_calendar, R.string.home_qa_calendar
             ) { (activity as? MainActivity)?.pushScreen(CalendarFragment()) },
             QuickAction(
-                R.drawable.qa_mission, R.string.home_qa_mission, R.string.home_qa_mission_desc
+                R.drawable.qa_mission, R.string.home_qa_mission
             ) { (activity as? MainActivity)?.pushScreen(MissionFragment()) }
         )
 
@@ -413,7 +379,6 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
             item.ivQaIcon.setImageResource(action.iconRes)
             item.ivQaIcon.layoutParams.height = tile
             item.tvQaLabel.setText(action.labelRes)
-            item.tvQaDesc.setText(action.descRes)
             item.ivQaIcon.contentDescription = getString(action.labelRes)
             item.ivQaIcon.setOnClickListener { action.onClick() }
 
@@ -428,7 +393,6 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
     private data class QuickAction(
         @DrawableRes val iconRes: Int,
         @StringRes val labelRes: Int,
-        @StringRes val descRes: Int,
         val onClick: () -> Unit
     )
 
@@ -446,9 +410,7 @@ class HomeFragment : Fragment(R.layout.fragment_home), MainActivity.TabRoot {
     }
 
     companion object {
-        /** 홈에 노출할 상위 스팟 수. */
-        private const val BEST_COUNT = 8
-
-        private val HOUR_MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+        /** 큰 사진 다음에 늘어놓을 후보 수. */
+        private const val NEXT_COUNT = 7
     }
 }

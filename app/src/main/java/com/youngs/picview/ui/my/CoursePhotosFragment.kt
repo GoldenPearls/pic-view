@@ -12,6 +12,7 @@ import androidx.lifecycle.asLiveData
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
 import com.youngs.picview.data.repository.CourseRepository
+import com.youngs.picview.domain.region.PlaceRegion
 import com.youngs.picview.databinding.FragmentCoursePhotosBinding
 import com.youngs.picview.domain.my.CourseAlbum
 import com.youngs.picview.domain.my.CourseAlbums
@@ -74,6 +75,8 @@ class CoursePhotosFragment : Fragment(R.layout.fragment_course_photos) {
                 takenAt = photos.map { it.photo.takenAt },
                 place = album.course?.course?.title
                     ?: getString(R.string.course_photos_loose_title),
+                region = album.course?.course
+                    ?.let { PlaceRegion(it.regionKey, it.regionName) } ?: PlaceRegion.UNKNOWN,
                 start = index
             )
         )

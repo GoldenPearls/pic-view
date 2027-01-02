@@ -45,3 +45,19 @@ fun View.applyTopSystemBarInsetAsMargin() {
     }
     ViewCompat.requestApplyInsets(this)
 }
+
+/**
+ * 이 뷰의 높이를 상태바와 같게 맞춥니다.
+ *
+ * 목록이 상태바 뒤로 지나가는 화면에서, 시계와 글자가 겹치지 않게 덮는
+ * 띠에 씁니다.
+ */
+fun View.matchStatusBarHeight() {
+    ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+        v.updateLayoutParams<ViewGroup.LayoutParams> {
+            height = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
+        }
+        insets
+    }
+    ViewCompat.requestApplyInsets(this)
+}

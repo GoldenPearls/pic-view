@@ -10,6 +10,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeler
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.youngs.picview.util.uprighted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -85,6 +86,7 @@ class PhotoAnalyzer(context: Context) {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?.uprighted(resolver, uri)
     }.onFailure { Log.w(TAG, "사진 열기 실패 $uri", it) }.getOrNull()
 
     private fun scaledWidth(b: Bitmap, edge: Int): Int =

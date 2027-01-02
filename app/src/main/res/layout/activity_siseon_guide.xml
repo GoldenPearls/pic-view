@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:letterSpacing="0.08"
             android:textColor="@color/text_tertiary"
-            android:textSize="10sp"
+            android:textSize="@dimen/text_caption"
             tools:text="14 COMPOSITIONS" />
     </LinearLayout>
 
@@ -109,7 +109,7 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.12"
                         android:textColor="@color/maple_600"
-                        android:textSize="10sp"
+                        android:textSize="@dimen/text_caption"
                         tools:text="TODAY'S SHOT · 일몰" />
 
                     <TextView
@@ -206,16 +206,6 @@
                             android:paddingVertical="6dp">
 
                             <TextView
-                                android:id="@+id/tv_weather_label_en"
-                                style="@style/Text.Caption"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.2"
-                                android:textColor="#CCFFFFFF"
-                                android:textSize="10sp"
-                                tools:text="REFLECTION" />
-
-                            <TextView
                                 android:id="@+id/tv_weather_label_ko"
                                 style="@style/Text.SectionTitle"
                                 android:layout_width="wrap_content"
@@ -296,16 +286,6 @@
                         android:paddingVertical="@dimen/space_s">
 
                         <TextView
-                            android:id="@+id/tv_guide_english"
-                            style="@style/Text.Caption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:letterSpacing="0.24"
-                            android:textColor="#CCFFFFFF"
-                            android:textSize="10sp"
-                            tools:text="REFLECTION" />
-
-                        <TextView
                             android:id="@+id/tv_guide_korean"
                             style="@style/Text.SectionTitle"
                             android:layout_width="wrap_content"
@@ -370,7 +350,7 @@
                         android:letterSpacing="0.12"
                         android:text="@string/siseon_compare_eyebrow"
                         android:textColor="@color/maple_600"
-                        android:textSize="10sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         style="@style/Text.SectionTitle"
@@ -546,8 +526,8 @@
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.12"
                         android:textColor="@color/live_weather_eyebrow"
-                        android:textSize="10sp"
-                        tools:text="SURFACE SIGNAL" />
+                        android:textSize="@dimen/text_caption"
+                        tools:text="반사면 살피기" />
 
                     <TextView
                         android:id="@+id/tv_signal_title"

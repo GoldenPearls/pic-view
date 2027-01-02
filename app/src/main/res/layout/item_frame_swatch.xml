@@ -91,7 +91,7 @@
             android:paddingHorizontal="4dp"
             android:paddingVertical="6dp"
             android:textColor="@color/white"
-            android:textSize="11sp"
+            android:textSize="@dimen/text_caption"
             tools:background="#5C3A26"
             tools:text="내장산 단풍" />
     </LinearLayout>

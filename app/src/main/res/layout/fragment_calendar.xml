@@ -31,12 +31,13 @@
             app:tint="@color/text_primary" />
 
         <TextView
+            android:id="@+id/tv_calendar_title"
             style="@style/Text.SectionTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_xs"
             android:layout_weight="1"
-            android:text="@string/calendar_title" />
+            tools:text="정읍 사계절 촬영 가이드" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -149,6 +150,17 @@
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- 절정 시기를 정리하지 않은 지역에서만 보입니다. 다른 지역의 날짜를 빌려 오지 않습니다. -->
+            <TextView
+                android:id="@+id/tv_calendar_no_season"
+                style="@style/Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/screen_padding"
+                android:layout_marginTop="@dimen/space_s"
+                android:visibility="gone"
+                tools:text="강릉의 계절별 절정 시기는 아직 정리하지 않았어요." />
+
             <!-- 시즌 탭 -->
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/chips_season"
@@ -217,7 +229,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_index"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <LinearLayout
                             android:layout_width="wrap_content"
@@ -266,7 +278,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_sun"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <TextView
                             android:id="@+id/tv_stat_sun"
@@ -299,7 +311,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/calendar_stat_humidity"
-                            android:textSize="10sp" />
+                            android:textSize="@dimen/text_caption" />
 
                         <TextView
                             android:id="@+id/tv_stat_humid"
@@ -321,6 +333,7 @@
               보는 것은 다릅니다.
             -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_calendar_month"
                 style="@style/Card.Elevated"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -462,6 +475,7 @@
                 tools:visibility="visible" />
 
             <TextView
+                android:id="@+id/tv_calendar_disclaimer"
                 style="@style/Text.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

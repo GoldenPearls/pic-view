@@ -3,6 +3,7 @@ package com.youngs.picview.util
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
+import com.youngs.picview.domain.region.Region
 import com.youngs.picview.ui.model.SpotItem
 import java.util.UUID
 
@@ -29,6 +30,7 @@ object AppPrefs {
     /** 찜한 장소의 정보(JSON). 홈 목록에서 밀려나도 찜 목록에 보이게 합니다. 뒤에 contentId 가 붙습니다. */
     private const val KEY_FAVORITE_SNAPSHOT_PREFIX = "favorite_spot_"
     private const val KEY_DIARY_FEELING_PREFIX = "diary_feelings_"
+    private const val KEY_REGION = "region"
     private const val KEY_POSE_HINT_SEEN = "pose_hint_seen"
     private const val KEY_FEATURE_TOUR_SEEN = "feature_tour_seen"
     private const val KEY_CAMERA_TOUR_SEEN = "camera_tour_seen"
@@ -38,6 +40,14 @@ object AppPrefs {
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** 고른 지역. 한 번도 정하지 않았으면 null. */
+    fun region(context: Context): Region? =
+        Region.decode(prefs(context).getString(KEY_REGION, null))
+
+    fun setRegion(context: Context, region: Region) {
+        prefs(context).edit().putString(KEY_REGION, region.encode()).apply()
+    }
 
     /** 시니어 간편 모드 사용 여부. */
     fun isSeniorMode(context: Context): Boolean =
@@ -186,6 +196,8 @@ object AppPrefs {
     fun favoriteSnapshot(context: Context, contentId: String): SpotItem? =
         prefs(context).getString(KEY_FAVORITE_SNAPSHOT_PREFIX + contentId, null)
             ?.let { runCatching { gson.fromJson(it, SpotItem::class.java) }.getOrNull() }
+            // 분류 코드가 생기기 전의 스냅샷은 Gson 이 null 을 채웁니다.
+            ?.let { if ((it.classCode as String?) == null) it.copy(classCode = "") else it }
 
     private val gson by lazy { Gson() }
 

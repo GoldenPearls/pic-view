@@ -41,17 +41,19 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/tv_tourist_info"
                     style="@style/Text.SectionTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/senior_tourist_info" />
+                    tools:text="정읍시 관광안내소" />
 
                 <TextView
+                    android:id="@+id/tv_tourist_number"
                     style="@style/Text.Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_xs"
-                    android:text="@string/senior_tourist_number" />
+                    tools:text="063-539-5638" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_call_info"

@@ -1,6 +1,7 @@
 package com.youngs.picview.ui.course
 
 import com.youngs.picview.util.applyTopSystemBarInset
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -23,9 +24,12 @@ import com.youngs.picview.data.repository.planDate
 import com.youngs.picview.data.repository.toShootingCourse
 import com.youngs.picview.databinding.FragmentCourseResultBinding
 import com.youngs.picview.domain.course.ShootingCourse
+import com.youngs.picview.domain.course.shareText
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
+import com.youngs.picview.util.TravelMode
+import com.youngs.picview.util.openDirections
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneOffset
@@ -61,22 +65,61 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
 
         applyTopInset()
 
-        adapter = CourseStopAdapter { stop ->
-            (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(stop.spot))
-        }
+        adapter = CourseStopAdapter(
+            CourseStopActions(
+                open = { stop ->
+                    (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(stop.spot))
+                },
+                directions = { stop ->
+                    openDirections(
+                        requireContext(), stop.spot,
+                        courseViewModel.course.value?.travelMode ?: TravelMode.CAR
+                    )
+                },
+                swap = { stop ->
+                    val swapped = courseViewModel.swapStop(
+                        stop, mainViewModel.spotData.value.orEmpty()
+                    )
+                    if (!swapped) {
+                        Toast.makeText(
+                            requireContext(), R.string.course_swap_none, Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                remove = { courseViewModel.removeStop(it) }
+            )
+        )
         binding.rvCourseStops.layoutManager = LinearLayoutManager(requireContext())
         binding.rvCourseStops.adapter = adapter
 
         binding.btnResultBack.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.btnResultShare.setOnClickListener { share() }
+
+        mainViewModel.forecast.observe(viewLifecycleOwner) {
+            courseViewModel.forecast = it
+            // 저장한 코스를 아직 읽는 중이면 앞서 보던 코스가 잠깐 비칩니다.
+            if (observing) courseViewModel.course.value?.let { course ->
+                render(course, courseViewModel.planDate)
+            }
+        }
 
         val courseId = savedCourseId
         if (courseId != null) showSavedCourse(courseId) else showGeneratedCourse()
     }
 
+    private fun share() {
+        val course = courseViewModel.course.value?.takeIf { !it.isEmpty } ?: return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, course.shareText(courseViewModel.planDate))
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.course_result_title)))
+    }
+
     // ─────────────────── 방금 만든 코스 ───────────────────
 
     private fun showGeneratedCourse() {
-        binding.btnResultSave.isVisible = true
+        binding.layoutResultBottom.isVisible = true
         wireSaveButton()
 
         // 설명 문구는 규칙 요약 → LLM 문장 순으로 두 번 들어옵니다.
@@ -87,12 +130,17 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
     /** 저장 버튼과 저장 결과 토스트. 방금 만든 코스와 다시 짠 저장 코스가 함께 씁니다. */
     private var saveWired = false
 
+    /** 이 화면의 코스가 ViewModel 에 올라와 있는지. */
+    private var observing = false
+
     private fun wireSaveButton() {
         if (saveWired) return
         saveWired = true
         binding.btnResultSave.setOnClickListener { courseViewModel.saveCurrent() }
 
         courseViewModel.saved.observe(viewLifecycleOwner) { state ->
+            // 저장이 끝났으면 버튼이 그렇게 말합니다. 고치면 다시 눌립니다.
+            if (state == SaveState.SUCCESS) markSaved(true)
             val message = when (state) {
                 SaveState.SUCCESS -> R.string.course_saved
                 SaveState.FAILED -> R.string.course_save_failed
@@ -103,10 +151,16 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
         }
     }
 
+    private fun markSaved(saved: Boolean) {
+        binding.btnResultSave.isEnabled = !saved
+        binding.btnResultSave.alpha = if (saved) 0.5f else 1f
+        binding.btnResultSave.setText(if (saved) R.string.course_save_done else R.string.course_save)
+    }
+
     // ─────────────────── 저장한 코스 ───────────────────
 
     private fun showSavedCourse(courseId: Long) {
-        binding.btnResultSave.isVisible = false
+        binding.layoutResultBottom.isVisible = false
         binding.progressResult.isVisible = true
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -146,6 +200,7 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
      */
     private fun observeCourse(savedTitle: String?) {
         var emissions = 0
+        observing = true
 
         courseViewModel.course.observe(viewLifecycleOwner) { course ->
             course ?: return@observe
@@ -156,12 +211,13 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
                 // 다시 짠 코스는 아직 저장 전입니다. 제목도 새 코스의 것으로.
                 // 저장 버튼은 보이기만 하고 눌러도 아무 일이 없었습니다 —
                 // 방금 만든 코스와 같은 저장 경로를 여기서도 잇습니다.
-                binding.btnResultSave.isVisible = true
-                binding.tvResultTitle.setText(R.string.course_today_title)
+                binding.layoutResultBottom.isVisible = true
+                binding.tvResultTitle.setText(R.string.course_result_title)
                 wireSaveButton()
             }
 
             renderDate(courseViewModel.planDate, editable = courseViewModel.canReschedule)
+            markSaved(false)
             render(course, courseViewModel.planDate)
         }
 
@@ -192,23 +248,42 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
         view.cardDropped.isVisible = dropped.isNotEmpty()
         if (dropped.isEmpty()) return
 
-        val picked = courseViewModel.pickedCount
+        val picked = courseViewModel.promisedCount
         view.tvDroppedTitle.text = getString(
             R.string.course_dropped_title, picked, picked - dropped.size
         )
         view.tvDroppedNames.text = dropped.joinToString("\n") { spot ->
-            val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+            val facts = SpotFactsTable.of(spot)
             "${spot.title} · ${facts.bestPhase.label}에 좋은 곳"
         }
     }
 
     // ─────────────────── 공통 렌더 ───────────────────
 
-    private fun render(course: ShootingCourse, date: java.time.LocalDate) {
-        // 타임라인이 스스로 날짜를 말하게 합니다. 시각만 있으면 그것이
-        // 어느 날의 13시인지 알 수 없고, 하루를 넘기는 코스에서는
-        // "둘째 날 06시"와 "첫날 06시"가 같은 줄로 보입니다.
-        adapter.submitList(CourseStopAdapter.rowsOf(course.stops, date))
+    private fun render(planned: ShootingCourse, date: java.time.LocalDate) {
+        // 저장한 코스에는 예보가 없습니다. 열 때마다 그날의 새 예보를 붙입니다.
+        val course = planned.withWeather(
+            courseViewModel.weatherOn(date, planned.stops.map { it.spot })
+        )
+        val weather = weatherLine(
+            requireContext(), course, date, courseViewModel.forecast,
+            saved = savedCourseId != null
+        )
+        binding.tvResultWeather.isVisible = weather != null
+        binding.tvResultWeather.text = weather
+
+        // 하루를 넘기는 코스만 날짜 줄을 둡니다. "둘째 날 06시"와 "첫날 06시"가
+        // 같은 줄로 보이지 않게요. 하루짜리는 맨 위 날짜 알약이 이미 말합니다.
+        val rows = CourseStopAdapter.rowsOf(course.stops, date).let { all ->
+            if (all.count { it is CourseRow.Day } > 1) all else all.filter { it is CourseRow.Stop }
+        }
+        adapter.editable = courseViewModel.canReschedule
+        adapter.submitList(rows) {
+            // 정거장이 빠지면 남은 줄의 선과 빼기 버튼도 달라져 다시 그립니다.
+            if (_binding != null) adapter.notifyItemRangeChanged(0, adapter.itemCount)
+        }
+        binding.viewResultLight.show(course)
+        binding.viewResultLight.isVisible = course.sun.hasData
 
         val fmt = DateTimeFormatter.ofPattern("HH:mm")
         val sun = course.sun
@@ -269,21 +344,16 @@ class CourseResultFragment : Fragment(R.layout.fragment_course_result) {
             day
         }
 
-        // 고칠 수 없으면 알약과 화살표를 걷어 평범한 글줄로 돌립니다.
+        // 고칠 수 없으면 화살표를 걷어 눌리지 않는 글로 보이게 합니다.
         binding.tvResultDate.isClickable = editable
-        binding.tvResultDate.background = if (editable) {
-            ContextCompat.getDrawable(requireContext(), R.drawable.bg_pill_dark)
-        } else {
-            null
-        }
-        TextViewCompat.setCompoundDrawableTintList(binding.tvResultDate, null)
         binding.tvResultDate.setCompoundDrawablesRelativeWithIntrinsicBounds(
-            if (editable) R.drawable.ic_calendar else 0, 0,
-            if (editable) R.drawable.baseline_chevron_right_24 else 0, 0
+            0, 0, if (editable) R.drawable.ic_expand_more else 0, 0
         )
         TextViewCompat.setCompoundDrawableTintList(
             binding.tvResultDate,
-            android.content.res.ColorStateList.valueOf(0xB3FFFFFF.toInt())
+            android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(requireContext(), R.color.maple_700)
+            )
         )
 
         binding.tvResultDate.setOnClickListener(

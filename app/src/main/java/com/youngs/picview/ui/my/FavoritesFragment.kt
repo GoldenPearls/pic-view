@@ -22,7 +22,6 @@ import com.youngs.picview.databinding.FragmentFavoritesBinding
 import com.youngs.picview.databinding.ItemFavoriteBinding
 import com.youngs.picview.domain.spot.ShotPurpose
 import com.youngs.picview.domain.spot.SpotFactsTable
-import com.youngs.picview.domain.spot.SpotTheme
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.model.SpotItem
@@ -148,12 +147,10 @@ class FavoritesFragment : Fragment(R.layout.fragment_favorites) {
 
         val rows = spots
             .map { spot ->
-                val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
+                val facts = SpotFactsTable.of(spot)
                 FavoriteRow(
                     spot = spot,
-                    purpose = ShotPurpose.of(
-                        spot.title, facts, SpotTheme.of(spot.contentTypeId)
-                    ),
+                    purpose = ShotPurpose.of(spot, facts),
                     signal = "${facts.bestPhase.shortLabel} · ${facts.bestPhase.lightCharacter}",
                     visited = spot.contentId in visitedIds,
                     // 지금 빛이 이 장소의 최적 구간이면 오늘 나갈 이유가 있습니다.

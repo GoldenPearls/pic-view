@@ -3,24 +3,55 @@ package com.youngs.picview.data.api
 import com.youngs.picview.data.model.DetailCommonResponse
 import com.youngs.picview.data.model.DetailIntroResponse
 import com.youngs.picview.data.model.ImageResponse
+import com.youngs.picview.data.model.RegionCodeResponse
 import com.youngs.picview.data.model.TourResponse
 import retrofit2.http.GET
 import retrofit2.http.Query
 
 interface TourApiService {
     @GET("KorService2/areaBasedList2")
-    suspend fun getJeongeupSpots(
+    suspend fun getRegionSpots(
         @Query("serviceKey") serviceKey: String,
+        // areaCode·sigunguCode 는 관광공사가 "삭제예정"으로 표시한 항목이라
+        // 법정동 코드로 묻습니다. 시군구가 없는 지역은 null 로 뺍니다.
+        @Query("lDongRegnCd") regnCode: String,
+        @Query("lDongSignguCd") signguCode: String?,
         @Query("numOfRows") numOfRows: Int = 100,
         @Query("pageNo") pageNo: Int = 1,
         @Query("MobileOS") mobileOS: String = "AND",
         @Query("MobileApp") mobileApp: String = "PicView",
         @Query("_type") type: String = "json",
-        @Query("areaCode") areaCode: String = "37", // 전북
-        @Query("sigunguCode") sigunguCode: String = "13", // 정읍
         // C = 수정일순. 기본값(제목순)은 가나다순이라 추천 순서로 쓸 수 없습니다.
-        @Query("arrange") arrange: String = "C"
+        @Query("arrange") arrange: String = "C",
+        // null 이면 전체 분류
+        @Query("contentTypeId") contentTypeId: String? = null
     ): TourResponse
+
+    /** 내 위치 둘레의 관광지. 거리순(E)이라 첫 항목이 가장 가깝습니다. */
+    @GET("KorService2/locationBasedList2")
+    suspend fun getSpotsNear(
+        @Query("serviceKey") serviceKey: String,
+        @Query("mapX") mapX: Double,
+        @Query("mapY") mapY: Double,
+        @Query("radius") radius: Int,
+        @Query("numOfRows") numOfRows: Int,
+        @Query("MobileOS") mobileOS: String = "AND",
+        @Query("MobileApp") mobileApp: String = "PicView",
+        @Query("_type") type: String = "json",
+        @Query("arrange") arrange: String = "E"
+    ): TourResponse
+
+    /** 전국 시군구의 법정동 코드. lDongListYn=Y 면 시도와 시군구를 한 번에 줍니다. */
+    @GET("KorService2/ldongCode2")
+    suspend fun getRegionCodes(
+        @Query("serviceKey") serviceKey: String,
+        @Query("numOfRows") numOfRows: Int,
+        @Query("pageNo") pageNo: Int,
+        @Query("MobileOS") mobileOS: String = "AND",
+        @Query("MobileApp") mobileApp: String = "PicView",
+        @Query("_type") type: String = "json",
+        @Query("lDongListYn") listYn: String = "Y"
+    ): RegionCodeResponse
 
     @GET("KorService2/detailImage2")
     suspend fun getSpotImages(

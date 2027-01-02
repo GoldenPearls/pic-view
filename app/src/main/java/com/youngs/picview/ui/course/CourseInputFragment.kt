@@ -5,28 +5,25 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.PagerSnapHelper
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.datepicker.CalendarConstraints
 import com.google.android.material.datepicker.DateValidatorPointForward
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.youngs.picview.BuildConfig
 import com.youngs.picview.MainActivity
 import com.youngs.picview.R
-import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.local.SavedCourseWithStops
-import com.youngs.picview.data.repository.CourseRepository
 import com.youngs.picview.data.repository.arriveTime
 import com.youngs.picview.data.repository.planDate
 import com.youngs.picview.ui.my.SavedCourseAdapter
@@ -38,16 +35,20 @@ import com.youngs.picview.domain.course.CoursePlanner
 import com.youngs.picview.domain.course.CourseRequest
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.Subject
-import com.youngs.picview.domain.course.TemplateNarrator
 import com.youngs.picview.domain.light.LightPhase
+import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.main.MainViewModel
 import com.youngs.picview.ui.model.SpotItem
+import com.youngs.picview.util.CurrentRegion
 import com.youngs.picview.util.TravelMode
+import com.youngs.picview.ui.region.bindRegionTitle
 import com.youngs.picview.util.applyTopSystemBarInset
-import com.youngs.picview.util.retryOrNull
-import kotlinx.coroutines.launch
+import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.UserLocation
+import com.youngs.picview.util.byBatchim
+import com.youngs.picview.util.distanceKmTo
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -56,10 +57,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 계획 — 출사 조건 입력 (빛 코스 시안).
+ * 코스 탭 — 조건을 고르면 바로 아래에 코스가 짜여 나옵니다.
  *
- * 위에서부터 "지금, 정읍의 빛" 히어로 → 조건 카드 다섯 칸 →
- * 오늘의 빛 코스 미리보기 → 빛 타임라인 → 빛 스케줄 만들기 순서입니다.
  * 조건을 바꾸는 즉시 미리보기 코스가 다시 계산되므로, 버튼을 누르기 전에
  * 오늘의 빛에 맞는 동선이 어떤 모양인지 먼저 보입니다.
  */
@@ -105,15 +104,14 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         _binding = FragmentCourseInputBinding.bind(view)
 
         binding.scrollCourseInput.applyTopSystemBarInset()
+        binding.tvCourseBrand.bindRegionTitle(this)
 
         setupPreviewList()
         setupSavedCourses()
         buildConditionCards()
         renderDate()
         renderHero()
-        renderTimeline()
 
-        binding.cardCourseDate.setOnClickListener { pickDate() }
         binding.cardPickSpots.setOnClickListener {
             (activity as? MainActivity)?.pushScreen(SpotPickerFragment())
         }
@@ -121,6 +119,7 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         // 담은 곳이 바뀌면 요약 줄과 미리보기가 함께 따라옵니다.
         courseViewModel.pickedIds.observe(viewLifecycleOwner) {
             renderPickSummary()
+            renderConditionValues()
             resetPreview()
         }
         binding.btnMakeCourse.setOnClickListener { generate() }
@@ -128,25 +127,42 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             variantIndex++
             regeneratePreview()
         }
-        binding.btnSavePlan.setOnClickListener { savePlan() }
 
         // 촬영지·천문 정보가 도착하면 히어로와 미리보기를 갱신합니다.
         mainViewModel.goldenHourData.observe(viewLifecycleOwner) {
             renderHero()
-            renderTimeline()
             resetPreview()
         }
         mainViewModel.spotData.observe(viewLifecycleOwner) { resetPreview() }
+
+        // 예보는 촬영지보다 늦게 옵니다. 도착하면 그 하늘에 맞춰 다시 짭니다.
+        mainViewModel.forecast.observe(viewLifecycleOwner) {
+            courseViewModel.forecast = it
+            resetPreview()
+        }
+
+        // 위치가 뒤늦게 잡히면 첫 곳까지 가는 시간을 넣어 다시 짭니다.
+        // 지도가 위치를 자주 갱신하므로 크게 움직였을 때만 합니다.
+        UserLocation.latLng.observe(viewLifecycleOwner) { here ->
+            here ?: return@observe
+            if (plannedFrom?.let { it.distanceKmTo(here) < MOVED_KM } == true) return@observe
+            plannedFrom = here
+            regeneratePreview()
+        }
+
+        // 지역이 바뀌면 제목과, 골라 둔 날짜의 해도 그 지역 것으로 바꿉니다.
+        CurrentRegion.live.observe(viewLifecycleOwner) { region ->
+            binding.tvHeroEyebrow.text =
+                getString(R.string.course_hero_eyebrow, region.shortName)
+            loadSunTimesFor(tripDate)
+        }
     }
 
     // ─────────────────────── 저장한 코스 ───────────────────────
 
     /**
-     * 저장한 코스를 히어로 아래에 보여 줍니다.
-     *
-     * 코스를 세워 둔 사람이 이 탭을 여는 이유는 새 계획이 아니라 그 계획입니다.
-     * 오늘 예정 코스는 "오늘의 출사 계획" 카드로 따로 강조하고, 나머지는
-     * 최근 것 몇 개만 — 전체 열람·삭제는 저장한 코스 화면이 전담합니다.
+     * 다가오는 코스 하나는 히어로 아래에, 나머지는 화면 끝에 최근 것 몇 개만
+     * 보여 줍니다. 전체 열람·삭제는 저장한 코스 화면이 전담합니다.
      */
     private fun setupSavedCourses() {
         savedAdapter = SavedCourseAdapter(onClick = { openSaved(it) })
@@ -159,12 +175,23 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
 
     private fun renderSavedCourses(courses: List<SavedCourseWithStops>) {
         val today = LocalDate.now()
-        val todayCourse = courses
-            .filter { it.course.planDate() == today }
-            .maxByOrNull { it.course.createdAt }
+        // 오늘 것, 없으면 가장 가까운 날의 것 하나를 위에 둡니다.
+        val next = courses
+            .filter { it.course.planDate() >= today }
+            .sortedWith(
+                compareBy<SavedCourseWithStops> { it.course.planDate() }
+                    .thenByDescending { it.course.createdAt }
+            )
+            .firstOrNull()
 
-        binding.cardTodayPlan.isVisible = todayCourse != null
-        todayCourse?.let { item ->
+        binding.cardTodayPlan.isVisible = next != null
+        next?.let { item ->
+            val day = item.course.planDate()
+            binding.tvTodayLabel.text = if (day == today) {
+                getString(R.string.course_today_plan)
+            } else {
+                getString(R.string.course_upcoming_plan, day.format(PLAN_DAY))
+            }
             binding.tvTodayTitle.text = item.course.title
             val first = item.orderedStops.firstOrNull()
             binding.tvTodayLine.text = listOfNotNull(
@@ -174,7 +201,7 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             binding.cardTodayPlan.setOnClickListener { openSaved(item) }
         }
 
-        val rest = courses.filterNot { it.course.id == todayCourse?.course?.id }
+        val rest = courses.filterNot { it.course.id == next?.course?.id }
         binding.rowSavedHeader.isVisible = rest.isNotEmpty()
         binding.rvSavedCourses.isVisible = rest.isNotEmpty()
         savedAdapter.submitList(rest.take(SAVED_PREVIEW))
@@ -189,9 +216,6 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     // ─────────────────────── 여행 날짜 ───────────────────────
 
     private fun renderDate() {
-        binding.tvCourseDate.text = tripDate.format(
-            DateTimeFormatter.ofPattern(getString(R.string.course_date_format), Locale.KOREAN)
-        )
         renderConditionValues()
     }
 
@@ -208,15 +232,28 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             .build()
 
         picker.addOnPositiveButtonClickListener { millis ->
-            tripDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-            renderDate()
-            loadSunTimesFor(tripDate)
+            changeDate(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
         }
         picker.show(parentFragmentManager, "course_date")
     }
 
+    private fun changeDate(date: LocalDate) {
+        tripDate = date
+        dropPastStart()
+        renderDate()
+        loadSunTimesFor(date)
+    }
+
+    /** 오늘인데 이미 지난 출발 시각이면 "지금"으로 되돌리고 그렇게 말합니다. */
+    private fun dropPastStart() {
+        val picked = startAt ?: return
+        if (tripDate != LocalDate.now() || picked >= LocalTime.now()) return
+        startAt = null
+        Toast.makeText(requireContext(), R.string.course_start_past, Toast.LENGTH_SHORT).show()
+    }
+
     /**
-     * 고른 날짜의 일출·일몰을 받아옵니다.
+     * 고른 지역·날짜의 일출·일몰을 계산합니다.
      *
      * 오늘 값을 그대로 쓰면 안 됩니다. 정읍의 일몰은 8월 19:34, 12월 17:25 로
      * 두 시간 넘게 차이가 나서, 몇 주 뒤 코스를 오늘 기준으로 짜면 골든아워
@@ -225,28 +262,12 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     private fun loadSunTimesFor(date: LocalDate) {
         if (date == LocalDate.now()) {
             dateSunTimes = null
-            renderTimeline()
             resetPreview()
             return
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            val locdate = date.format(DateTimeFormatter.BASIC_ISO_DATE)
-            val astro = retryOrNull("ASTRO_DATE") {
-                RetrofitClient.weatherApiService.getAreaRiseSetInfo(
-                    BuildConfig.TOUR_API_KEY, locdate
-                )
-            }?.response?.body?.items?.item
-
-            dateSunTimes = SunTimes(
-                sunrise = SunTimes.parse(astro?.sunrise),
-                sunset = SunTimes.parse(astro?.sunset),
-                meridian = SunTimes.parse(astro?.meridian)
-            )
-            _binding ?: return@launch
-            renderTimeline()
-            resetPreview()
-        }
+        dateSunTimes = CurrentRegion.value.center?.let { SunCalculator.at(it, date) }
+        resetPreview()
     }
 
     /** 오늘이 아닌 날짜를 골랐을 때의 일출·일몰. 오늘이면 null 입니다. */
@@ -348,7 +369,9 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         java.time.Duration.between(from, to).toMinutes()
 
     /** 한 시간이 안 되면 "분"만 씁니다. "0시간 58분"은 읽는 데 방해가 됩니다. */
-    private fun durationText(minutes: Long): String = if (minutes >= 60) {
+    private fun durationText(minutes: Long): String = if (minutes >= 60 && minutes % 60 == 0L) {
+        getString(R.string.course_stat_hours, (minutes / 60).toInt())
+    } else if (minutes >= 60) {
         getString(R.string.home_duration_hm, minutes / 60, minutes % 60)
     } else {
         getString(R.string.home_duration_m, minutes)
@@ -399,7 +422,12 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
                 partyLabels()[partyIndex]
             }) { pickSingle(R.string.course_cond_party, partyLabels(), partyIndex) { partyIndex = it } },
             Condition(R.string.course_cond_start, R.drawable.ic_sun, {
-                startTime().format(HOUR_MINUTE)
+                val time = startTime().format(HOUR_MINUTE)
+                if (startAt == null && tripDate == LocalDate.now()) {
+                    getString(R.string.course_start_now, time)
+                } else {
+                    time
+                }
             }) { pickStartTime() },
             Condition(R.string.course_cond_duration, R.drawable.ic_clock, {
                 durationLabels()[durationIndex]
@@ -412,15 +440,29 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             }) { pickSubjects() }
         )
 
-        conditions.forEach { condition ->
-            val item = ItemCourseConditionBinding.inflate(layoutInflater, container, false)
-            item.tvCondLabel.setText(condition.labelRes)
-            item.ivCondIcon.setImageResource(condition.iconRes)
-            item.tvCondValue.text = condition.value()
-            item.cardCond.setOnClickListener { condition.onClick() }
-            conditionValues.add(condition.value)
-            conditionBindings.add(item)
-            container.addView(item.root)
+        val gap = resources.getDimensionPixelSize(R.dimen.space_s)
+        conditions.chunked(2).forEachIndexed { rowIndex, pair ->
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+            }
+            pair.forEachIndexed { column, condition ->
+                val item = ItemCourseConditionBinding.inflate(layoutInflater, row, false)
+                item.tvCondLabel.setText(condition.labelRes)
+                item.ivCondIcon.setImageResource(condition.iconRes)
+                item.tvCondValue.text = condition.value()
+                item.cardCond.setOnClickListener { condition.onClick() }
+                conditionValues.add(condition.value)
+                conditionBindings.add(item)
+                row.addView(item.root)
+                if (column > 0) {
+                    item.root.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = gap }
+                }
+            }
+            container.addView(row)
+            if (rowIndex > 0) {
+                row.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = gap }
+            }
         }
     }
 
@@ -452,6 +494,7 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     )
 
     private fun subjectValueLabel(): String {
+        if (courseViewModel.pickedCount > 0) return getString(R.string.course_subject_picked)
         val picked = subjects.toList()
         return when {
             picked.isEmpty() -> getString(R.string.course_subject_all)
@@ -506,22 +549,13 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             (activity as? MainActivity)?.pushScreen(DetailFragment.newInstance(stop.spot))
         }
         binding.rvCoursePreview.adapter = previewAdapter
-
-        val snap = PagerSnapHelper()
-        snap.attachToRecyclerView(binding.rvCoursePreview)
-
-        binding.rvCoursePreview.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                if (newState != RecyclerView.SCROLL_STATE_IDLE) return
-                val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                val view = snap.findSnapView(lm) ?: return
-                updateDots(lm.getPosition(view))
-            }
-        })
     }
 
     /** "다른 코스 보기"가 올리는 변형 번호. 조건이 바뀌면 0으로 돌아갑니다. */
     private var variantIndex = 0
+
+    /** 마지막으로 코스를 짤 때의 내 위치. */
+    private var plannedFrom: LatLng? = null
 
     /** 지금 변형이 쓰는 촬영지 풀. 만들기·저장이 미리보기와 같은 코스를 쓰게 합니다. */
     private var variantPool: List<SpotItem> = emptyList()
@@ -583,57 +617,122 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
 
         val stops = course?.stops.orEmpty()
         previewAdapter.submitList(stops)
-        view.tvCourseEmpty.isVisible = stops.isEmpty()
         view.rvCoursePreview.isVisible = stops.isNotEmpty()
-        view.tvRecoBadge.text = getString(R.string.course_reco_badge_format, variantIndex + 1)
-        buildDots(stops.size)
+        view.tvCourseEmpty.isVisible = stops.isEmpty()
+        view.tvCourseEmpty.setText(
+            if (spots.isEmpty()) R.string.course_preview_loading else R.string.course_preview_empty
+        )
+        view.btnMakeCourse.isEnabled = stops.isNotEmpty()
+        view.tvPreviewSummary.isVisible = stops.isNotEmpty()
+        course?.let { view.tvPreviewSummary.text = previewSummary(it) }
+        // 담은 곳으로만 짤 때 "다른 코스"는 남은 한두 곳짜리 조각이 됩니다.
+        view.tvOtherCourse.isInvisible = courseViewModel.pickedCount > 0 || stops.isEmpty()
+        renderWeather(course)
+        renderGoldenHint(course)
     }
 
-    private fun buildDots(count: Int) {
-        val container = binding.layoutCourseDots
-        container.removeAllViews()
-        if (count <= 1) return
+    /** 가려는 날, 코스를 도는 시간의 하늘 한 줄. */
+    private fun renderWeather(course: ShootingCourse?) {
+        val line = course?.takeIf { !it.isEmpty }?.let {
+            weatherLine(requireContext(), it, tripDate, courseViewModel.forecast, saved = false)
+        }
+        binding.tvPreviewWeather.isVisible = line != null
+        binding.tvPreviewWeather.text = line
+    }
 
-        repeat(count) { index ->
-            val dot = View(requireContext())
-            val size = resources.getDimensionPixelSize(R.dimen.space_s)
-            dot.layoutParams = android.widget.LinearLayout.LayoutParams(size, size).apply {
-                marginStart = size / 2
-                marginEnd = size / 2
+    /**
+     * "3곳 · 3시간 50분 · 골든아워 16:26~17:26".
+     *
+     * 골든아워는 이 코스가 실제로 서는 쪽(일출·일몰)의 것입니다. 서는 곳이
+     * 없으면 적지 않습니다. 적으면 담기는 줄 알게 됩니다.
+     */
+    private fun previewSummary(course: ShootingCourse): String {
+        val phase = course.goldenStops.lastOrNull()?.phase
+        val golden = activeSunTimes.upcomingGoldenWindows(LocalTime.MIN)
+            .firstOrNull { it.phase == phase }
+        return listOfNotNull(
+            courseViewModel.pickedCount.takeIf { it > course.stops.size }
+                ?.let { getString(R.string.course_preview_picked, it, course.stops.size) }
+                ?: getString(R.string.course_stat_count, course.stops.size),
+            durationText(course.totalMinutes.toLong()),
+            golden?.let {
+                getString(
+                    R.string.course_golden_range,
+                    it.start.format(HOUR_MINUTE), it.end.format(HOUR_MINUTE)
+                )
             }
-            dot.setBackgroundResource(
-                if (index == 0) R.drawable.dot_indicator_active
-                else R.drawable.dot_indicator_inactive
-            )
-            container.addView(dot)
-        }
+        ).joinToString(" · ")
     }
 
-    private fun updateDots(active: Int) {
-        val container = _binding?.layoutCourseDots ?: return
-        for (index in 0 until container.childCount) {
-            container.getChildAt(index).setBackgroundResource(
-                if (index == active) R.drawable.dot_indicator_active
-                else R.drawable.dot_indicator_inactive
-            )
-        }
-    }
-
-    // ─────────────────────── 빛 타임라인 ───────────────────────
-
-    private fun renderTimeline() {
+    /**
+     * 골든아워가 빠진 코스면, 무엇을 바꾸면 담기는지 말하고 바로 바꿔 줍니다.
+     *
+     * 해가 이미 진 오늘이면 내일 일출로, 시간이 모자라면 둘러볼 시간을 늘리는 쪽으로
+     * 권합니다. 어느 쪽도 아니면(하루를 다 써도 안 닿음) 아무 말도 하지 않습니다.
+     */
+    private fun renderGoldenHint(course: ShootingCourse?) {
+        val view = _binding ?: return
         val sun = activeSunTimes
-        binding.tvTlSunrise.text = sun.sunrise?.format(HOUR_MINUTE) ?: PLACEHOLDER
-        binding.tvTlSunset.text = sun.sunset?.format(HOUR_MINUTE) ?: PLACEHOLDER
+        val sunset = sun.sunset
+        val start = startTime()
+        view.rowGoldenHint.isVisible = false
+        if (course == null || course.goldenStops.isNotEmpty() || sunset == null) return
+        // 구름에 가릴 노을을 위해 시간을 늘리라고 하지 않습니다.
+        val hidden = sun.upcomingGoldenWindows(LocalTime.MIN).lastOrNull()
+            ?.let { course.weather?.hidesSun(it.start, it.end) } == true
+        if (hidden && start <= sunset) return
 
-        val evening = sun.upcomingGoldenWindows(LocalTime.MIN)
-            .lastOrNull { it.phase == LightPhase.SUNSET }
-        binding.tvTlGolden.text = evening?.let {
-            "${it.start.format(HOUR_MINUTE)} ~ ${it.end.format(HOUR_MINUTE)}"
-        } ?: PLACEHOLDER
+        if (start > sunset) {
+            if (tripDate != LocalDate.now()) return
+            val tomorrow = LocalDate.now().plusDays(1)
+            val sunrise = CurrentRegion.value.center
+                ?.let { SunCalculator.at(it, tomorrow) }?.sunrise ?: return
+            val sky = courseViewModel.weatherOn(tomorrow, course.stops.map { it.spot })
+                ?.takeIf { it.hidesSun(sunrise, sunrise.plusMinutes(59)) }?.at(sunrise)?.sky
+            showGoldenHint(
+                if (sky == null) {
+                    getString(R.string.course_golden_tomorrow, sunrise.format(HOUR_MINUTE))
+                } else {
+                    getString(
+                        R.string.course_golden_tomorrow_hidden,
+                        if (sky.falls) sky.fallName else sky.label
+                    )
+                },
+                R.string.course_golden_tomorrow_action
+            ) {
+                // 해 뜨는 순간이 골든아워의 시작이라 조금 앞서 닿게 합니다.
+                val leave = if (departurePoint() != null) sunrise.minusMinutes(30) else sunrise
+                startAt = leave.minusMinutes(leave.minute % 10L).withSecond(0).withNano(0)
+                changeDate(tomorrow)
+            }
+            return
+        }
+
+        val needed = java.time.Duration.between(start, sunset).toMinutes()
+        val longer = DURATION_HOURS.indices
+            .firstOrNull { it > durationIndex && DURATION_HOURS[it] * 60 >= needed } ?: return
+        showGoldenHint(
+            getString(
+                R.string.course_golden_extend,
+                durationLabels()[longer].let { it + it.byBatchim("이면", "면") },
+                sunset.format(HOUR_MINUTE)
+            ),
+            R.string.course_golden_extend_action
+        ) {
+            durationIndex = longer
+            renderConditionValues()
+            resetPreview()
+        }
     }
 
-    // ─────────────────────── 코스 생성 · 저장 ───────────────────────
+    private fun showGoldenHint(message: String, actionRes: Int, onClick: () -> Unit) {
+        binding.tvGoldenHint.text = message
+        binding.tvGoldenAction.setText(actionRes)
+        binding.rowGoldenHint.setOnClickListener { onClick() }
+        binding.rowGoldenHint.isVisible = true
+    }
+
+    // ─────────────────────── 코스 생성 ───────────────────────
 
     private fun generate() {
         val spots = mainViewModel.spotData.value.orEmpty()
@@ -659,39 +758,6 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
         (activity as? MainActivity)?.pushScreen(CourseResultFragment())
     }
 
-    /** 미리보기의 코스를 그대로 내 코스에 저장합니다. */
-    private fun savePlan() {
-        val spots = mainViewModel.spotData.value.orEmpty()
-        if (spots.isEmpty()) {
-            showError(getString(R.string.course_need_spots))
-            return
-        }
-
-        // 미리보기에 떠 있는 변형을 그대로 저장합니다.
-        val course: ShootingCourse? = planVariant(courseViewModel.poolFor(spots))
-        if (course == null || course.isEmpty) {
-            showError(getString(R.string.course_no_result))
-            return
-        }
-
-        binding.tvCourseError.isVisible = false
-        viewLifecycleOwner.lifecycleScope.launch {
-            // 같은 날짜·같은 정거장이면 이미 저장된 것으로 봅니다. 두 번 누를
-            // 때마다 똑같은 카드가 하나씩 늘던 문제입니다.
-            val ok = runCatching {
-                val repository = CourseRepository(requireContext())
-                if (!repository.hasSameCourse(course, tripDate)) {
-                    repository.save(course, TemplateNarrator.narrate(course), tripDate)
-                }
-            }.isSuccess
-            Toast.makeText(
-                requireContext(),
-                if (ok) R.string.course_saved else R.string.course_save_failed,
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-
     private fun showError(message: String) {
         binding.tvCourseError.text = message
         binding.tvCourseError.isVisible = true
@@ -707,7 +773,9 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
             endTime = start.plusHours(hours.toLong())
                 .takeIf { it > start } ?: LocalTime.of(23, 30),
             travelMode = travelMode(),
-            subjects = subjects.toSet(),
+            // 직접 고른 곳은 "찍고 싶은 것"으로 거르지 않습니다. 풍경이 기본이라
+            // 담아 둔 맛집이 말없이 빠졌습니다.
+            subjects = if (courseViewModel.pickedCount > 0) emptySet() else subjects.toSet(),
             // 체류 시간이 정하는 상한. 다만 **직접 고른 곳은 상한이 되지
             // 않게** 합니다 — 여덟 곳을 골라 놓고 셋만 나오면 고른 뜻이
             // 사라집니다. 시간 안에 안 들어가는 곳은 배치 단계에서
@@ -716,18 +784,34 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
                 if (hours >= 8) 6 else if (hours >= 5) 5 else 3,
                 courseViewModel.pickedCount
             ),
-            stayFactor = stayFactor()
+            stayFactor = stayFactor(),
+            origin = departurePoint(),
+            weather = courseViewModel.weatherOn(
+                tripDate, courseViewModel.poolFor(mainViewModel.spotData.value.orEmpty())
+            )
         )
     }
 
     /**
      * 코스 시작 시각.
      *
-     * 오늘이면 지금부터 — 이미 지난 시각으로 코스를 짤 수 없습니다.
+     * 오늘이면 지금부터 — 이미 지난 시각으로 코스를 짤 수 없습니다. 10분 단위로
+     * 올립니다. "11:52 출발"은 지킬 수 없는 약속이고, 미리보기와 결과 화면을
+     * 여는 사이에 1분이 지나 두 화면의 시각이 달라지기도 했습니다.
      * 다른 날짜면 오전 9시부터 하루를 계획합니다.
      */
     private fun startTime(): LocalTime = startAt
-        ?: if (tripDate == LocalDate.now()) LocalTime.now() else LocalTime.of(9, 0)
+        ?: if (tripDate == LocalDate.now()) nowRoundedUp() else LocalTime.of(9, 0)
+
+    /** 첫 곳까지 가는 시간을 셀 출발지. 이 지역 가까이에 있을 때만 씁니다. */
+    private fun departurePoint(): LatLng? =
+        CurrentRegion.value.center?.let { UserLocation.startNear(it, travelMode()) }
+
+    private fun nowRoundedUp(): LocalTime {
+        val now = LocalTime.now().withSecond(0).withNano(0)
+        val rounded = now.plusMinutes((10 - now.minute % 10) % 10L)
+        return if (rounded < now) now else rounded
+    }
 
     /**
      * 출발 시각 고르기.
@@ -747,18 +831,14 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
 
         picker.addOnPositiveButtonClickListener {
             startAt = LocalTime.of(picker.hour, picker.minute)
+            dropPastStart()
             renderConditionValues()
             resetPreview()
         }
         picker.show(parentFragmentManager, "course_start_time")
     }
 
-    private fun durationHours(): Int = when (durationIndex) {
-        0 -> 2
-        1 -> 4
-        2 -> 6
-        else -> 10
-    }
+    private fun durationHours(): Int = DURATION_HOURS[durationIndex]
 
     private fun travelMode(): TravelMode = when (travelIndex) {
         1 -> TravelMode.TRANSIT
@@ -790,7 +870,13 @@ class CourseInputFragment : Fragment(R.layout.fragment_course_input),
     companion object {
         private val HOUR_MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         private val SAVED_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-        private const val PLACEHOLDER = "—"
+        private val PLAN_DAY: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
+
+        private const val MOVED_KM = 1.0
+
+        /** 둘러볼 시간 선택지의 실제 시간. [durationLabels] 와 순서가 같습니다. */
+        private val DURATION_HOURS = listOf(2, 4, 6, 10)
 
         /** 코스 탭에 미리 보여 주는 저장 코스 수. 나머지는 전체보기로. */
         private const val SAVED_PREVIEW = 3

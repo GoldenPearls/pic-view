@@ -32,7 +32,7 @@
             android:letterSpacing="0.14"
             android:text="@string/onboarding_1_eyebrow"
             android:textColor="@color/maple_600"
-            android:textSize="11sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="bold" />
 
         <TextView

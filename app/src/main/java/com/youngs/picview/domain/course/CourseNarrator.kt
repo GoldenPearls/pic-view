@@ -3,6 +3,8 @@ package com.youngs.picview.domain.course
 import android.util.Log
 import com.youngs.picview.data.api.GeminiRequest
 import com.youngs.picview.data.api.RetrofitClient
+import com.youngs.picview.domain.spot.SpotFactsTable
+import com.youngs.picview.domain.weather.SkyState
 import com.youngs.picview.util.ApiKeys
 import com.youngs.picview.util.byBatchim
 import com.youngs.picview.util.retryOrNull
@@ -28,14 +30,30 @@ object TemplateNarrator : CourseNarrator {
         if (course.isEmpty) return "조건에 맞는 촬영지를 찾지 못했어요"
 
         val golden = course.goldenStops.firstOrNull()
+        val sheltered = course.stops.any { it.sky?.sky?.isWet == true && it.facts.indoorOption }
         val head = if (golden != null) {
             "${golden.spot.title}의 ${golden.phase.label}에 맞춰 동선을 짰어요."
+        } else if (sheltered) {
+            "비 오는 시간에는 실내에서 담을 수 있는 곳을 넣었어요."
+        } else if (course.stops.any {
+                it.sky?.sky == SkyState.CLOUDY && SpotFactsTable.overcastNote(it.spot) != null
+            }) {
+            "흐린 날이라 부드러운 빛에 잘 담기는 숲과 물, 정원을 넣었어요."
+        } else if (course.stops.any { it.isGoldenHidden } ||
+            course.stops.all { it.sky?.sky?.hidesSun == true }
+        ) {
+            "해가 구름에 가리는 날이라 가까운 곳부터 차례로 짰어요."
+        } else if (course.stops.size == 1) {
+            "한 곳에 오래 머물며 담는 코스예요."
         } else {
             "이동 거리를 줄이면서 빛이 좋은 순서로 짰어요."
         }
 
         val indoor = course.stops.firstOrNull {
-            it.phase == com.youngs.picview.domain.light.LightPhase.MIDDAY
+            // 한낮이라도 바깥에 서는 곳이면 "피해 가라"는 말이 거꾸로 됩니다.
+            // 구름이 낀 한낮은 빛이 강하지 않습니다.
+            it.phase == com.youngs.picview.domain.light.LightPhase.MIDDAY &&
+                it.facts.indoorOption && it.sky?.sky?.hidesSun != true
         }
         val tail = indoor?.let {
             " 빛이 강한 한낮엔 ${it.spot.title}${it.spot.title.byBatchim("으로", "로")} 잠시 피해 가세요."
@@ -85,13 +103,18 @@ class GeminiNarrator(
         val fmt = DateTimeFormatter.ofPattern("HH:mm")
         val timeline = course.stops.joinToString("\n") { stop ->
             "- ${stop.arriveAt.format(fmt)} ${stop.spot.title} " +
-                    "(${stop.phase.label}, ${stop.facts.facing.label})"
+                    "(${stop.phaseLabel}, ${stop.facts.facing.label}" +
+                    stop.sky?.let { ", ${it.sky.label} 예보" }.orEmpty() + ")"
         }
         val sunrise = course.sun.sunrise?.format(fmt) ?: "정보 없음"
         val sunset = course.sun.sunset?.format(fmt) ?: "정보 없음"
 
+        // 고른 지역이 아니라 코스에 담긴 장소의 주소에서 뽑습니다("전북특별자치도 정읍시").
+        val area = course.stops.firstOrNull()?.spot?.addr1.orEmpty()
+            .split(" ").take(2).joinToString(" ").ifBlank { "국내" }
+
         return """
-            너는 전북 정읍의 사진 촬영 안내자다.
+            너는 $area 사진 촬영 안내자다.
             아래는 이미 확정된 출사 코스다. 순서와 장소는 절대 바꾸지 마라.
 
             일출 $sunrise / 일몰 $sunset
@@ -99,7 +122,8 @@ class GeminiNarrator(
 
             위 코스를 왜 이 순서로 도는지 2문장으로 설명해라.
             조건:
-            - 빛(골든아워, 방위, 한낮 강한 빛)을 근거로 들 것
+            - 빛(골든아워, 방위, 한낮 강한 빛)과 하늘 예보를 근거로 들 것
+            - 흐림이나 비 예보인 시간에는 노을·햇빛을 약속하지 말 것
             - 목록에 없는 장소를 언급하지 말 것
             - 존댓말, 담백하게. 이모지·과장 표현 금지
             - 설명 문장만 출력. 머리말이나 따옴표 없이

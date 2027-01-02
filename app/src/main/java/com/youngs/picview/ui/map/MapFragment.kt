@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.naver.maps.geometry.LatLng
@@ -20,6 +21,7 @@ import com.naver.maps.map.CameraUpdate
 import com.naver.maps.map.LocationTrackingMode
 import com.naver.maps.map.MapFragment
 import com.naver.maps.map.NaverMap
+import com.naver.maps.map.NaverMapOptions
 import com.naver.maps.map.OnMapReadyCallback
 import com.naver.maps.map.overlay.Marker
 import com.naver.maps.map.overlay.Overlay
@@ -37,7 +39,6 @@ import com.youngs.picview.domain.spot.ShotTokens
 import com.youngs.picview.domain.spot.SpotFacts
 import com.youngs.picview.domain.spot.SpotFactsTable
 import com.youngs.picview.domain.spot.SpotStory
-import com.youngs.picview.domain.spot.SpotTheme
 import com.youngs.picview.ui.detail.DetailFragment
 import com.youngs.picview.ui.guide.GuideOverlayView
 import com.youngs.picview.ui.guide.SiseonGuideActivity
@@ -48,11 +49,15 @@ import com.youngs.picview.util.TravelMode
 import com.youngs.picview.util.applyTopSystemBarInset
 import com.youngs.picview.util.UserLocation
 import com.youngs.picview.util.distanceKmTo
+import com.youngs.picview.util.canEstimateDrive
 import com.youngs.picview.util.estimateTravelMinutes
 import com.bumptech.glide.Glide
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 /**
  * 촬영지 탐색 지도 — 시안 구조.
@@ -74,6 +79,15 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
     private val markers = mutableListOf<Marker>()
     private var route: PolylineOverlay? = null
     private var hasFittedCamera = false
+
+    private var reloadJob: Job? = null
+    private var reloadCount = 0
+
+    private val spotObserver = Observer<List<SpotItem>> { spots ->
+        allSpots = spots.orEmpty()
+        showStoriesWithSpots()
+        refreshMarkers()
+    }
 
     private var allSpots: List<SpotItem> = emptyList()
     private var selectedStory: SpotStory? = null
@@ -243,6 +257,21 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
         }
     }
 
+    /**
+     * 이 지역에 해당하는 곳이 있는 이야기만 남깁니다.
+     * "달·사랑·혁명"은 정읍의 이야기라 다른 지역에서는 대개 0곳입니다.
+     */
+    private fun showStoriesWithSpots() {
+        val present = allSpots.flatMapTo(mutableSetOf()) {
+            SpotStory.of(it)
+        }
+        storyByChip.forEach { (chipId, story) ->
+            binding.chipsStory.findViewById<View>(chipId).isVisible = story in present
+        }
+        binding.pillMapReco.isVisible =
+            SpotStory.recommendedFor(viewModel.sunTimes.phaseNow()) in present
+    }
+
     /** 지금 빛에 어울리는 이야기를 아래 알약으로 권합니다. 누르면 그 칩이 켜집니다. */
     private fun renderRecoPill() {
         val story = SpotStory.recommendedFor(viewModel.sunTimes.phaseNow())
@@ -339,13 +368,42 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
         // Follow 로 두면 정읍 밖에서 앱을 열었을 때 촬영지가 하나도 안 보입니다.
         map.locationTrackingMode = LocationTrackingMode.NoFollow
 
-        viewModel.spotData.observe(viewLifecycleOwner) { spots ->
-            allSpots = spots.orEmpty()
-            refreshMarkers()
-        }
+        // 지도를 다시 불러오면 여기도 다시 옵니다. 떼었다 붙여야 새 지도에
+        // 핀이 깔리고, 관찰자가 겹치지 않습니다.
+        viewModel.spotData.removeObserver(spotObserver)
+        viewModel.spotData.observe(viewLifecycleOwner, spotObserver)
 
         map.setOnMapClickListener { _, _ ->
             sheetBehavior.state = BottomSheetBehavior.STATE_HIDDEN
+        }
+
+        reloadIfBlank(map)
+    }
+
+    /**
+     * 바탕이 끝내 안 나오면 지도를 다시 불러옵니다.
+     *
+     * 지도 SDK 는 첫 인증을 5초만 기다리고 다시 시도하지 않습니다. 설치하고
+     * 처음 여는데 통신이 느리면 핀만 뜬 빈 지도로 남고, 나갔다 들어와야
+     * 풀립니다. 한 번 성공하면 SDK 가 값을 저장해 두므로 그다음부터는
+     * 여기까지 오지 않습니다.
+     */
+    private fun reloadIfBlank(map: NaverMap) {
+        reloadJob?.cancel()
+        if (reloadCount >= MAX_RELOADS) return
+        reloadJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(BLANK_WAIT_MS)
+            // 보던 위치를 옮긴 뒤라면 그대로 이어 갑니다.
+            if (map.isLoaded || childFragmentManager.isStateSaved) return@launch
+            reloadCount++
+            val camera = map.cameraPosition
+            binding.btnMyLocation.map = null
+            naverMap = null
+            val fresh = MapFragment.newInstance(NaverMapOptions().camera(camera))
+            childFragmentManager.beginTransaction()
+                .replace(R.id.map_view_container, fresh)
+                .commit()
+            fresh.getMapAsync(this@MapFragment)
         }
     }
 
@@ -367,12 +425,11 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
         val entries = allSpots.mapNotNull { spot ->
             val position = spot.toLatLngOrNull() ?: return@mapNotNull null
-            val facts = SpotFactsTable.of(spot.title, spot.contentTypeId)
-            val theme = SpotTheme.of(spot.contentTypeId)
-            val purpose = ShotPurpose.of(spot.title, facts, theme)
+            val facts = SpotFactsTable.of(spot)
+            val purpose = ShotPurpose.of(spot, facts)
 
             val story = selectedStory
-            if (story != null && story !in SpotStory.of(spot.title, theme)) return@mapNotNull null
+            if (story != null && story !in SpotStory.of(spot)) return@mapNotNull null
             if (selectedPurpose != null && purpose != selectedPurpose) return@mapNotNull null
 
             Entry(spot, position, facts, purpose)
@@ -453,7 +510,7 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
             .into(binding.ivSheetPhoto)
 
         binding.tvStatLight.text = "${phaseEmoji(phase)} ${phase.shortLabel}"
-        binding.tvStatTravel.text = "🚘 " + getString(R.string.map_minutes, travelMinutesTo(spot))
+        binding.tvStatTravel.text = travelStat(spot)
         binding.tvStatStay.text =
             "🕐 " + getString(R.string.map_stay_minutes, facts.stayMinutes)
         binding.tvStatLevel.text = "🚶 " + levelLabel(facts.stayMinutes)
@@ -472,7 +529,8 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
                     guideId = SiseonGuide.guideIdFor(facts),
                     // 미션에서 찍은 사진이 이 장소의 방문 기록("다녀왔어요")이 되도록.
                     contentId = spot.contentId,
-                    phaseName = viewModel.sunTimes.phaseNow().name
+                    phaseName = viewModel.sunTimes.phaseNow().name,
+                    spot = spot
                 )
             )
         }
@@ -494,17 +552,23 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
     }
 
     /**
-     * 이동 시간(분). 내 위치 기준이고, 모르면 시내 기준입니다.
+     * 이동 시간. 내 위치 기준이고, 모르면 지역 중심 기준입니다.
      * 탐색 카드·코스 장소 고르기와 같은 출발점([UserLocation.origin])과
      * 같은 근사식([estimateTravelMinutes])을 써서 화면마다 숫자가 다르지 않습니다.
+     * 좌표를 모르면 "-", 차로 어림할 수 없게 멀면 직선거리를 보여 줍니다.
      */
-    private fun travelMinutesTo(spot: SpotItem): Int {
+    private fun travelStat(spot: SpotItem): String {
         val target = com.youngs.picview.util.LatLng.parseOrNull(spot.mapy, spot.mapx)
-            ?: return TravelMode.CAR.minMinutes
+            ?: return "-"
 
         // 지도의 위치 소스가 먼저 잡은 좌표가 있으면 공용 저장소에도 나눠 줍니다.
         locationSource.lastLocation?.let { UserLocation.update(it.latitude, it.longitude) }
-        return estimateTravelMinutes(UserLocation.origin().distanceKmTo(target), TravelMode.CAR)
+        val from = UserLocation.origin() ?: return "-"
+        val km = from.distanceKmTo(target)
+        if (!canEstimateDrive(km)) return getString(R.string.map_far_km, km.roundToInt())
+        return "🚘 " + UserLocation.formatTravelMinutes(
+            requireContext(), estimateTravelMinutes(km, TravelMode.CAR)
+        )
     }
 
     /** 체류 시간이 길수록 발품이 드는 곳입니다. 걸음 난이도로 옮겨 말합니다. */
@@ -562,7 +626,14 @@ class MapFragment : Fragment(R.layout.fragment_map), OnMapReadyCallback {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        reloadCount = 0
         _binding = null
+    }
+
+    private companion object {
+        /** SDK 의 인증 제한 5초보다 조금 길게. */
+        const val BLANK_WAIT_MS = 7_000L
+        const val MAX_RELOADS = 3
     }
 
 }

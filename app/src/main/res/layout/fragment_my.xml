@@ -111,7 +111,7 @@
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="@id/guide_today"
                     app:layout_constraintTop_toTopOf="parent"
-                    tools:src="@drawable/spot_uhwajeong" />
+                    tools:src="@drawable/season_autumn" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -709,10 +709,11 @@
                 android:padding="@dimen/space_l">
 
                 <TextView
+                    android:id="@+id/tv_next_header"
                     style="@style/Text.SectionTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/my_next_title" />
+                    tools:text="다음에 가볼 정읍" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -730,7 +731,7 @@
                         android:contentDescription="@string/cd_my_next_photo"
                         android:scaleType="centerCrop"
                         app:shapeAppearanceOverlay="@style/Shape.Thumb"
-                        tools:src="@drawable/highlight_gujeolcho" />
+                        tools:src="@drawable/season_autumn" />
 
                     <LinearLayout
                         android:layout_width="0dp"

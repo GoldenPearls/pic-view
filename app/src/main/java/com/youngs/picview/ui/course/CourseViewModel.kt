@@ -5,17 +5,21 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.youngs.picview.BuildConfig
-import com.youngs.picview.data.api.RetrofitClient
 import com.youngs.picview.data.repository.CourseRepository
 import com.youngs.picview.domain.course.CoursePlanner
 import com.youngs.picview.domain.course.CourseRequest
+import com.youngs.picview.domain.course.CourseStop
 import com.youngs.picview.domain.course.Narrators
 import com.youngs.picview.domain.course.ShootingCourse
 import com.youngs.picview.domain.course.TemplateNarrator
+import com.youngs.picview.domain.light.SunCalculator
 import com.youngs.picview.domain.light.SunTimes
+import com.youngs.picview.domain.region.placeRegion
+import com.youngs.picview.domain.weather.DayForecast
+import com.youngs.picview.domain.weather.Forecast
 import com.youngs.picview.ui.model.SpotItem
-import com.youngs.picview.util.retryOrNull
+import com.youngs.picview.util.LatLng
+import com.youngs.picview.util.UserLocation
 import kotlinx.coroutines.launch
 
 /** 코스 저장 진행 상태. */
@@ -71,12 +75,35 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     private var lastSpots: List<SpotItem> = emptyList()
     private var lastRequest: CourseRequest? = null
 
+    /**
+     * 고른 지역의 예보. 화면이 받는 대로 넘겨 줍니다.
+     *
+     * 이미 짠 코스의 장소는 바꾸지 않습니다. 보고 있는 동안 정거장이 저절로
+     * 바뀌면 안 됩니다. 다음에 바꾸거나 다시 짤 때부터 씁니다.
+     */
+    var forecast: Forecast = Forecast.NONE
+        set(value) {
+            field = value
+            lastRequest = lastRequest?.copy(weather = weatherOn(planDate, lastSpots))
+        }
+
+    /** 이 장소들이 있는 지역의 그날 예보. 다른 지역이거나 먼 날이면 null 입니다. */
+    fun weatherOn(date: java.time.LocalDate, spots: List<SpotItem>): DayForecast? =
+        spots.firstOrNull()?.let { forecast.on(date, it.placeRegion().key) }
+
     /** 결과 화면에서 날짜·시각을 고칠 수 있는 상태인지. 저장된 코스는 불가. */
     val canReschedule: Boolean get() = lastRequest != null
 
-    /** 지금 코스의 출발 시각. 날짜를 바꿔도 시각은 그대로 이어 갑니다. */
+    /**
+     * 지금 코스의 출발 시각. 날짜를 바꿔도 시각은 그대로 이어 갑니다.
+     *
+     * 출발지를 알면 첫 도착에 맞춰 실제로 나서야 하는 시각입니다. 07:10 에
+     * 나가도 된다고 했어도 일출까지 17분 거리면 07:24 라고 말합니다.
+     */
     val startTime: java.time.LocalTime?
-        get() = lastRequest?.startTime
+        get() = lastRequest?.let { request ->
+            _course.value?.takeIf { request.origin != null }?.departAt() ?: request.startTime
+        }
 
     /** 다시 짜는 중인지. 천문 조회가 끼어 있어 즉시 끝나지 않습니다. */
     private val _rescheduling = MutableLiveData(false)
@@ -103,12 +130,25 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     private val _pickedIds = MutableLiveData<Set<String>>(emptySet())
     val pickedIds: LiveData<Set<String>> = _pickedIds
 
+    /** 다른 지역에서 담은 곳은 새 지역의 코스에 섞지 않습니다. */
+    fun clearForNewRegion() {
+        _pickedIds.value = emptySet()
+    }
+
     val pickedCount: Int get() = _pickedIds.value?.size ?: 0
 
     fun isPicked(contentId: String): Boolean =
         _pickedIds.value?.contains(contentId) == true
 
-    fun togglePicked(contentId: String) {
+    /**
+     * 담은 곳의 정보. 찜 목록에서 담은 곳은 홈 목록에 없을 수 있어, id 만
+     * 들고 있으면 코스를 짤 때 조용히 사라졌습니다.
+     */
+    private val pickedSpots = mutableMapOf<String, SpotItem>()
+
+    fun togglePicked(spot: SpotItem) {
+        val contentId = spot.contentId
+        pickedSpots[contentId] = spot
         val current = _pickedIds.value.orEmpty().toMutableSet()
         if (!current.remove(contentId)) current.add(contentId)
         _pickedIds.value = current
@@ -127,7 +167,9 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     fun poolFor(all: List<SpotItem>): List<SpotItem> {
         val picked = _pickedIds.value.orEmpty()
         if (picked.isEmpty()) return all
-        return all.filter { it.contentId in picked }
+        val known = all.filter { it.contentId in picked }
+        val knownIds = known.map { it.contentId }.toSet()
+        return known + picked.filter { it !in knownIds }.mapNotNull { pickedSpots[it] }
     }
 
     /**
@@ -143,15 +185,14 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
     private val _droppedPicks = MutableLiveData<List<SpotItem>>(emptyList())
     val droppedPicks: LiveData<List<SpotItem>> = _droppedPicks
 
+    /** 이 코스에 꼭 들어가야 하는 곳. 담은 곳이거나, 저장한 코스의 원래 정거장입니다. */
+    private var promised: Set<String> = emptySet()
+    val promisedCount: Int get() = promised.size
+
     private fun updateDroppedPicks(course: ShootingCourse) {
-        val picked = _pickedIds.value.orEmpty()
-        if (picked.isEmpty()) {
-            _droppedPicks.value = emptyList()
-            return
-        }
         val placed = course.stops.map { it.spot.contentId }.toSet()
         _droppedPicks.value = lastSpots.filter {
-            it.contentId in picked && it.contentId !in placed
+            it.contentId in promised && it.contentId !in placed
         }
     }
 
@@ -161,7 +202,18 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         request: CourseRequest,
         date: java.time.LocalDate = java.time.LocalDate.now()
     ) {
+        promised = _pickedIds.value.orEmpty()
+        plan(spots, sun, request, date)
+    }
+
+    private fun plan(
+        spots: List<SpotItem>,
+        sun: SunTimes,
+        request: CourseRequest,
+        date: java.time.LocalDate
+    ) {
         planDate = date
+        swappedOut.clear()
         lastSpots = spots
         lastRequest = request
 
@@ -177,7 +229,8 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
 
         _narrating.value = true
 
-        viewModelScope.launch {
+        narrationJob?.cancel()
+        narrationJob = viewModelScope.launch {
             // 규칙 기반 설명을 먼저 보여 주고, LLM 문구가 오면 갈아끼웁니다.
             // 이렇게 하면 LLM 이 느리거나 실패해도 화면이 비어 보이지 않습니다.
             //
@@ -233,10 +286,18 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         val missing = course.stops.map { it.spot }
             .filter { stop -> fromList.none { it.contentId == stop.contentId } }
         lastSpots = fromList + missing
-        // 이전에 '직접 고르기'로 담아 둔 것은 이 코스와 무관합니다.
-        _pickedIds.value = emptySet()
+        // 이전에 '직접 고르기'로 담아 둔 것은 이 코스와 무관합니다. 지우지는
+        // 않습니다. 저장한 코스를 열어 봤다고 고르던 것이 사라지면 안 됩니다.
+        promised = savedIds
+        swappedOut.clear()
+        narrationJob?.cancel()
+        _narrating.value = false
 
-        val start = course.startTime
+        // 저장할 때 출발지에서 걸린 시간이 있었으면, 지금 위치가 가까울 때만 이어 씁니다.
+        val origin = course.stops.firstOrNull()?.takeIf { it.travelMinutes > 0 }
+            ?.let { LatLng.parseOrNull(it.spot.mapy, it.spot.mapx) }
+            ?.let { UserLocation.startNear(it, course.travelMode) }
+        val start = if (origin != null) course.departAt() else course.startTime
         val end = course.endTime
         lastRequest = if (lastSpots.isEmpty() || start == null || end == null || end <= start) {
             // 되살릴 수 없으면 조용히 못 고치는 상태로 둡니다.
@@ -247,7 +308,9 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 startTime = start,
                 endTime = end,
                 travelMode = course.travelMode,
-                maxStops = course.stops.size.coerceAtLeast(1)
+                maxStops = course.stops.size.coerceAtLeast(1),
+                origin = origin,
+                weather = weatherOn(date, lastSpots)
             )
         }
 
@@ -257,6 +320,67 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         _droppedPicks.value = emptyList()
     }
 
+    /** 앞 코스의 설명이 늦게 도착해 새 코스에 붙지 않게, 새로 짤 때 끊습니다. */
+    private var narrationJob: kotlinx.coroutines.Job? = null
+
+    /** 바꾸기로 이미 내보낸 곳. 두 곳이 번갈아 나오지 않게 합니다. */
+    private val swappedOut = mutableSetOf<String>()
+
+    /**
+     * 한 정거장만 다른 곳으로 바꿉니다.
+     *
+     * @return 그 시간에 갈 만한 곳이 없으면 false
+     */
+    fun swapStop(stop: CourseStop, all: List<SpotItem>): Boolean {
+        val course = _course.value ?: return false
+        val request = lastRequest ?: return false
+        val index = course.indexOf(stop)
+        val oldId = stop.spot.contentId
+
+        val next = CoursePlanner.replaceStop(course, index, all, request, swappedOut + oldId)
+            // 다 돌아봤으면 처음 것부터 다시 권합니다.
+            ?: CoursePlanner.replaceStop(course, index, all, request, setOf(oldId))
+            ?: return false
+        swappedOut += oldId
+        applyEdit(next, oldId)
+        return true
+    }
+
+    /** 한 정거장을 뺍니다. 마지막 한 곳은 빼지 않습니다. */
+    fun removeStop(stop: CourseStop) {
+        val course = _course.value ?: return
+        val request = lastRequest ?: return
+        if (course.stops.size <= 1) return
+        applyEdit(CoursePlanner.removeStop(course, course.indexOf(stop), request), stop.spot.contentId)
+    }
+
+    /** 집을 나서는 시각. 첫 도착에서 거기까지 가는 시간을 뺍니다. */
+    private fun ShootingCourse.departAt(): java.time.LocalTime? = stops.firstOrNull()?.let {
+        val depart = it.arriveAt.minusMinutes(it.travelMinutes.toLong())
+        if (depart > it.arriveAt) it.arriveAt else depart
+    }
+
+    private fun ShootingCourse.indexOf(stop: CourseStop) =
+        stops.indexOfFirst { it.spot.contentId == stop.spot.contentId }
+
+    private fun applyEdit(next: ShootingCourse, leftId: String) {
+        // 스스로 뺀 곳을 "못 들어갔어요"라고 말하지 않습니다.
+        promised = promised - leftId
+        // 날짜를 바꿔 다시 짤 때도 손본 구성이 이어지게 합니다.
+        lastSpots = next.stops.map { it.spot }
+        lastRequest = lastRequest?.let {
+            it.copy(startTime = next.departAt() ?: it.startTime, maxStops = next.stops.size)
+        }
+        _saved.value = SaveState.IDLE
+
+        narrationJob?.cancel()
+        _narrating.value = false
+        narrationJob = viewModelScope.launch {
+            _narration.value = TemplateNarrator.narrate(next)
+        }
+        _course.value = next
+    }
+
     /**
      * 날짜·출발 시각만 바꿔 같은 조건으로 다시 짭니다.
      *
@@ -264,11 +388,11 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
      * 그때마다 입력 화면으로 되돌아가 동행·체류·이동·목적을 다시 고르게
      * 하면 아무도 고치지 않습니다. 나머지 조건은 그대로 두고 둘만 바꿉니다.
      *
-     * 고른 날짜의 일출·일몰을 새로 받아오는 것이 핵심입니다. 오늘 값을
+     * 고른 날짜의 일출·일몰을 새로 계산하는 것이 핵심입니다. 오늘 값을
      * 그대로 쓰면 몇 주 뒤 코스의 골든아워 슬롯이 통째로 어긋납니다
      * (정읍 일몰은 8월 19:34, 12월 17:25).
      *
-     * @param fallbackSun 천문 조회가 실패했을 때 쓸 값(대개 오늘 것).
+     * @param fallbackSun 장소의 좌표를 몰라 계산하지 못할 때 쓸 값(대개 오늘 것).
      */
     fun reschedule(
         date: java.time.LocalDate,
@@ -282,7 +406,7 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
         _rescheduling.value = true
 
         viewModelScope.launch {
-            val sun = sunTimesFor(date) ?: fallbackSun
+            val sun = sunTimesFor(spots, date) ?: fallbackSun
 
             // 체류 시간(끝 - 시작)은 유지한 채 시작만 옮깁니다.
             // 자정을 넘기면 LocalTime 이 되감기므로 23:30 에서 끊습니다.
@@ -291,30 +415,22 @@ class CourseViewModel(app: Application) : AndroidViewModel(app) {
                 .takeIf { it > startAt } ?: java.time.LocalTime.of(23, 30)
 
             _rescheduling.value = false
-            generate(spots, sun, base.copy(startTime = startAt, endTime = end), date)
+            val next = base.copy(
+                startTime = startAt, endTime = end, weather = weatherOn(date, spots)
+            )
+            plan(spots, sun, next, date)
         }
     }
 
     /**
-     * 그 날짜의 일출·일몰. 오늘이면 호출자가 이미 들고 있으므로 null 을 줍니다.
-     * 실패해도 null 로 돌아가 호출자가 가진 값으로 이어 갑니다.
+     * 그 날짜, 그 코스가 있는 곳의 일출·일몰.
+     *
+     * 고른 지역이 아니라 첫 정거장의 좌표로 계산합니다. 다른 지역에서 저장한
+     * 코스를 다시 짤 때도 해가 맞아야 합니다. 좌표가 없으면 null 입니다.
      */
-    private suspend fun sunTimesFor(date: java.time.LocalDate): SunTimes? {
-        if (date == java.time.LocalDate.now()) return null
-
-        val locdate = date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)
-        val astro = retryOrNull("ASTRO_DATE") {
-            RetrofitClient.weatherApiService.getAreaRiseSetInfo(
-                BuildConfig.TOUR_API_KEY, locdate
-            )
-        }?.response?.body?.items?.item ?: return null
-
-        return SunTimes(
-            sunrise = SunTimes.parse(astro.sunrise),
-            sunset = SunTimes.parse(astro.sunset),
-            meridian = SunTimes.parse(astro.meridian)
-        )
-    }
+    private fun sunTimesFor(spots: List<SpotItem>, date: java.time.LocalDate): SunTimes? =
+        spots.firstNotNullOfOrNull { LatLng.parseOrNull(it.mapy, it.mapx) }
+            ?.let { SunCalculator.at(it, date) }
 
     /**
      * 지금 코스를 저장합니다.

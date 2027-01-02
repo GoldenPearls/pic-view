@@ -8,9 +8,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.youngs.picview.data.local.SavedCourseWithStops
 import com.youngs.picview.data.repository.arriveTime
+import com.youngs.picview.data.repository.planDate
 import com.youngs.picview.databinding.ItemSavedCourseBinding
-import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -40,16 +39,16 @@ class SavedCourseAdapter(
         with(holder.binding) {
             tvSavedTitle.text = course.title
 
-            val date = Instant.ofEpochMilli(course.createdAt)
-                .atZone(ZoneId.systemDefault())
-                .format(DATE)
+            // 저장한 날이 아니라 **가는 날**입니다. 목록에서 찾는 기준이 그쪽입니다.
+            val date = course.planDate().format(DATE)
             val hours = course.totalMinutes / 60
             val minutes = course.totalMinutes % 60
             val duration = buildString {
                 if (hours > 0) append("${hours}시간 ")
                 append("${minutes}분")
             }
-            tvSavedDate.text = "$date 저장 · ${stops.size}곳 · $duration"
+            val region = if (course.regionName.isBlank()) "" else "${course.regionName} · "
+            tvSavedDate.text = "$region$date 출사 · ${stops.size}곳 · $duration"
 
             tvSavedSummary.text = course.summary
 
@@ -68,7 +67,7 @@ class SavedCourseAdapter(
         private const val PREVIEW_STOPS = 3
 
         private val DATE: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN)
+            DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)
         private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
         private val DIFF = object : DiffUtil.ItemCallback<SavedCourseWithStops>() {

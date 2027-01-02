@@ -1,5 +1,6 @@
 package com.youngs.picview.ui.senior
 
+import com.youngs.picview.ui.region.bindRegionTitle
 import com.youngs.picview.util.applyTopSystemBarInset
 import android.os.Bundle
 import android.view.View
@@ -35,6 +36,7 @@ class SeniorHomeFragment : Fragment(R.layout.fragment_senior_home), MainActivity
         _binding = FragmentSeniorHomeBinding.bind(view)
 
         applyTopInset()
+        binding.tvSeniorBrand.bindRegionTitle(this)
         setupActions()
         observeData()
     }
@@ -66,7 +68,7 @@ class SeniorHomeFragment : Fragment(R.layout.fragment_senior_home), MainActivity
         if (spot != null) {
             binding.tvSeniorSpotTitle.text = spot.title
             binding.tvSeniorSpotDesc.text =
-                SpotFactsTable.of(spot.title, spot.contentTypeId).note
+                SpotFactsTable.of(spot).note
             binding.tvSeniorSpotAddr.text = spot.addr1
             binding.tvSeniorSpotAddr.isVisible = spot.addr1.isNotBlank()
         }

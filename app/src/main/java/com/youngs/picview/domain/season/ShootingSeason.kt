@@ -2,17 +2,25 @@ package com.youngs.picview.domain.season
 
 import androidx.annotation.DrawableRes
 import com.youngs.picview.R
+import com.youngs.picview.domain.region.ContentImage
+import com.youngs.picview.domain.region.Region
+import com.youngs.picview.domain.region.RegionPacks
 import java.time.LocalDate
 import java.time.MonthDay
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /** 사계절 구분. */
-enum class Season(val label: String, val emoji: String, val months: Set<Int>) {
-    SPRING("봄", "🌸", setOf(3, 4, 5)),
-    SUMMER("여름", "🌿", setOf(6, 7, 8)),
-    AUTUMN("가을", "🍁", setOf(9, 10, 11)),
-    WINTER("겨울", "❄️", setOf(12, 1, 2));
+enum class Season(
+    val label: String,
+    val emoji: String,
+    val months: Set<Int>,
+    @DrawableRes val photoRes: Int
+) {
+    SPRING("봄", "🌸", setOf(3, 4, 5), R.drawable.season_spring),
+    SUMMER("여름", "🌿", setOf(6, 7, 8), R.drawable.season_summer),
+    AUTUMN("가을", "🍁", setOf(9, 10, 11), R.drawable.season_autumn),
+    WINTER("겨울", "❄️", setOf(12, 1, 2), R.drawable.season_winter);
 
     /**
      * 이 계절을 골랐을 때 달력이 펴야 하는 달.
@@ -43,7 +51,7 @@ enum class Season(val label: String, val emoji: String, val months: Set<Int>) {
 }
 
 /**
- * 정읍의 촬영 적기.
+ * 촬영 적기 하나. 내용은 지역 팩에 있습니다.
  *
  * 원래 이 화면은 관광공사 행사정보(searchFestival2)로 만들 계획이었습니다.
  * 그런데 실제로 조회해 보니 **정읍의 2026년 등록 축제가 0건**이고
@@ -76,9 +84,12 @@ data class SeasonHighlight(
      * 그림으로 흉내 내지 않습니다 — 언제 가야 이 장면인지를 말하는 카드라
      * 실제로 그렇게 보이는 사진이라야 약속이 됩니다.
      */
-    @DrawableRes val photoRes: Int
+    val photo: ContentImage? = null
 ) {
     val season: Season get() = Season.entries.first { peakStart.monthValue in it.months }
+
+    /** 전용 사진이 없으면 계절 사진. */
+    val photoOrSeason: ContentImage get() = photo ?: ContentImage(season.photoRes)
 
     /** 올해(또는 내년) 기준 절정 시작일. 이미 지났으면 내년 날짜를 돌려줍니다. */
     fun nextPeakStart(today: LocalDate = LocalDate.now()): LocalDate {
@@ -115,108 +126,24 @@ data class SeasonHighlight(
 object SeasonHighlights {
 
     /**
-     * 정읍 대표 피사체의 절정 시기.
-     * 스펙 §13 이 꼽은 전국구 콘텐츠 5개를 축으로 구성했습니다.
+     * 이 지역의 절정 시기.
+     *
+     * 지역 팩에 직접 정리한 지역만 있습니다. 벚꽃·단풍은 남북으로 몇 주씩
+     * 차이 나므로 정읍의 날짜를 다른 지역에 빌려주지 않습니다.
      */
-    val ALL: List<SeasonHighlight> = listOf(
-        SeasonHighlight(
-            id = "cherry",
-            spotKeyword = "정읍천",
-            title = "정읍천 벚꽃",
-            subject = "벚꽃길",
-            peakStart = MonthDay.of(4, 1),
-            peakEnd = MonthDay.of(4, 12),
-            emoji = "🌸",
-            tip = "만개 후 사흘이 지나면 꽃비가 내립니다. 흐린 날이 꽃색이 더 곱게 나와요.",
-            // 정읍천 벚꽃은 관광공사 목록에 등록된 스팟이 아니라 전용 사진이 없습니다.
-            photoRes = R.drawable.season_spring
-        ),
-        SeasonHighlight(
-            id = "spring_green",
-            spotKeyword = "내장산",
-            title = "내장산 신록",
-            subject = "연둣빛 계곡",
-            peakStart = MonthDay.of(4, 25),
-            peakEnd = MonthDay.of(5, 20),
-            emoji = "🌱",
-            tip = "비 온 다음 날 아침이 가장 선명합니다. 계곡물과 함께 담아보세요.",
-            photoRes = R.drawable.highlight_spring_green
-        ),
-        SeasonHighlight(
-            id = "lotus",
-            spotKeyword = "피향정",
-            title = "피향정 연꽃",
-            subject = "연못과 정자",
-            peakStart = MonthDay.of(7, 10),
-            peakEnd = MonthDay.of(8, 10),
-            emoji = "🪷",
-            tip = "연꽃은 아침에 피고 한낮에 오므립니다. 해뜨고 두 시간 안에 가세요.",
-            photoRes = R.drawable.highlight_lotus
-        ),
-        SeasonHighlight(
-            id = "valley",
-            spotKeyword = "내장산",
-            title = "내장산 여름 계곡",
-            subject = "숲과 물",
-            peakStart = MonthDay.of(7, 15),
-            peakEnd = MonthDay.of(8, 25),
-            emoji = "💧",
-            tip = "숲속은 빛이 부족합니다. 흐린 날 장노출로 물을 부드럽게 담아보세요.",
-            photoRes = R.drawable.highlight_valley
-        ),
-        SeasonHighlight(
-            id = "gujeolcho",
-            spotKeyword = "구절초",
-            title = "구절초 지방정원 개화",
-            subject = "구절초 군락",
-            peakStart = MonthDay.of(9, 20),
-            peakEnd = MonthDay.of(10, 10),
-            emoji = "🌼",
-            tip = "역광으로 담으면 흰 꽃잎이 투명하게 빛납니다. 일몰 한 시간 전이 최적.",
-            photoRes = R.drawable.highlight_gujeolcho
-        ),
-        SeasonHighlight(
-            id = "maple",
-            spotKeyword = "내장산",
-            title = "내장산 단풍",
-            subject = "단풍터널",
-            peakStart = MonthDay.of(10, 28),
-            peakEnd = MonthDay.of(11, 15),
-            emoji = "🍁",
-            tip = "대한민국 단풍 1번지. 단풍터널은 역광이 살아나는 늦은 오후가 절정입니다.",
-            photoRes = R.drawable.highlight_maple
-        ),
-        SeasonHighlight(
-            id = "snow",
-            spotKeyword = "내장산",
-            title = "내장산 설경",
-            subject = "눈 덮인 능선",
-            peakStart = MonthDay.of(12, 20),
-            peakEnd = MonthDay.of(2, 10),
-            emoji = "❄️",
-            tip = "눈 온 다음 날 아침에만 볼 수 있습니다. 노출을 +1 정도 올려야 눈이 하얗게 나와요.",
-            // 관광공사 정읍 사진에 설경 컷이 없어 같은 계절 사진으로 대신합니다.
-            photoRes = R.drawable.season_winter
-        ),
-        SeasonHighlight(
-            id = "ssanghwa",
-            spotKeyword = "쌍화차",
-            title = "쌍화차 거리",
-            subject = "겨울 골목",
-            peakStart = MonthDay.of(12, 1),
-            peakEnd = MonthDay.of(2, 28),
-            emoji = "☕",
-            tip = "김이 오르는 찻잔은 창가 역광에서 가장 잘 보입니다.",
-            photoRes = R.drawable.highlight_ssanghwa
-        )
-    )
+    fun forRegion(region: Region): List<SeasonHighlight> =
+        RegionPacks.of(region)?.highlights.orEmpty()
 
-    fun of(season: Season): List<SeasonHighlight> =
-        ALL.filter { it.season == season }.sortedBy { it.peakStart }
+    fun of(season: Season, from: List<SeasonHighlight>): List<SeasonHighlight> =
+        from.filter { it.season == season }.sortedBy { it.peakStart }
 
     /** 지금 절정이거나 가장 가까운 것. 홈·캘린더 헤드라인에 씁니다. */
-    fun upcoming(today: LocalDate = LocalDate.now(), limit: Int = 3): List<SeasonHighlight> =
-        ALL.sortedWith(
+    fun upcoming(
+        today: LocalDate = LocalDate.now(),
+        limit: Int = 3,
+        from: List<SeasonHighlight>
+    ): List<SeasonHighlight> =
+        from.sortedWith(
             compareByDescending<SeasonHighlight> { it.isPeakNow(today) }
                 .thenBy { it.daysUntilPeak(today) }
         ).take(limit)

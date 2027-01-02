@@ -50,7 +50,7 @@ class MyPhotoAdapter(
 
     /** "대칭 · 저녁 사광". 빛 구간을 못 읽으면 구도만 답니다. */
     private fun tagOf(visit: VisitLogEntity): String {
-        val guide = ShotTokens.of(SpotFactsTable.of(visit.title, null).guide).label
+        val guide = ShotTokens.of(SpotFactsTable.of(visit.toSpotItem()).guide).label
         val phase = runCatching { LightPhase.valueOf(visit.phaseName) }.getOrNull()
             ?: return guide
         return "$guide · ${ShotTokens.of(phase).label}"

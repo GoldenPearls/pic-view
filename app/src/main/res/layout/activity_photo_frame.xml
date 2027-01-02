@@ -46,7 +46,7 @@
                 android:layout_marginStart="@dimen/space_m"
                 android:layout_weight="1"
                 android:text="@string/frame_title"
-                android:textAppearance="@style/Text.Title"
+                style="@style/Text.Title"
                 android:textColor="@color/white" />
 
             <!--
@@ -117,7 +117,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/frame_mode_fourcut"
-                android:textColor="@color/white"
+                android:textColor="@color/frame_toggle_text"
                 app:strokeColor="#66FFFFFF" />
 
             <com.google.android.material.button.MaterialButton
@@ -127,7 +127,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/frame_mode_single"
-                android:textColor="@color/white"
+                android:textColor="@color/frame_toggle_text"
                 app:strokeColor="#66FFFFFF" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 

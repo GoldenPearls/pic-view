@@ -15,11 +15,16 @@ import com.youngs.picview.domain.frame.FrameTheme
  * 되도록 하려는 것입니다.
  */
 class FrameSwatchAdapter(
-    private val onPick: (FrameTheme) -> Unit
+    themes: List<FrameTheme>,
+    private val onPick: () -> Unit
 ) : RecyclerView.Adapter<FrameSwatchAdapter.Holder>() {
 
-    private val themes = FrameTheme.entries
+    private val themes = themes.toMutableList()
     private var selected = 0
+
+    val selectedPosition: Int get() = selected
+
+    val selectedTheme: FrameTheme get() = themes[selected]
 
     class Holder(val binding: ItemFrameSwatchBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -31,8 +36,13 @@ class FrameSwatchAdapter(
 
     /** 저장해 둔 프레임을 되살릴 때. 콜백은 부르지 않습니다 — 부르는 쪽이 이미 압니다. */
     fun select(theme: FrameTheme) {
+        // 다른 지역의 테마로 꾸몄던 사진이면 그 테마도 목록에 있어야 합니다.
+        if (theme !in themes) {
+            themes += theme
+            notifyItemInserted(themes.lastIndex)
+        }
         val index = themes.indexOf(theme)
-        if (index < 0 || index == selected) return
+        if (index == selected) return
         val previous = selected
         selected = index
         notifyItemChanged(previous)
@@ -65,7 +75,7 @@ class FrameSwatchAdapter(
                 selected = holder.bindingAdapterPosition
                 notifyItemChanged(previous)
                 notifyItemChanged(selected)
-                onPick(theme)
+                onPick()
             }
         }
     }

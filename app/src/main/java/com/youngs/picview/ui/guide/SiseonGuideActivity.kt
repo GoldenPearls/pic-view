@@ -14,6 +14,9 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
+import com.youngs.picview.ui.guide.GuideActivity.Companion.putSpotPlace
+import com.youngs.picview.ui.guide.GuideActivity.Companion.spotPlaceFrom
+import com.youngs.picview.ui.model.SpotItem
 import com.youngs.picview.R
 import com.youngs.picview.databinding.ActivitySiseonGuideBinding
 import com.youngs.picview.databinding.ItemGuidePhotoBinding
@@ -118,7 +121,6 @@ class SiseonGuideActivity : AppCompatActivity() {
 
     private fun renderSelected() {
         val item = SiseonGuide.items[selectedIndex]
-        binding.tvGuideEnglish.text = item.english
         binding.tvGuideKorean.text = item.title
         binding.tvGuideDesc.text = item.description
         binding.tvGuideTips.text = item.tips.joinToString("\n") { "• $it" }
@@ -150,8 +152,7 @@ class SiseonGuideActivity : AppCompatActivity() {
 
         // ① 참고 사진 + 라벨
         binding.ivWeatherPhoto.setImageResource(context.photoRes)
-        binding.tvWeatherLabelEn.text = context.photoLabelEn
-        binding.tvWeatherLabelKo.text = context.photoLabelKo
+        binding.tvWeatherLabelKo.text = context.photoLabel
         binding.layoutWeatherLabel.background?.mutate()?.setTint(tone)
 
         // ② 이 날씨의 컨셉과 볼 것
@@ -287,6 +288,7 @@ class SiseonGuideActivity : AppCompatActivity() {
                 putExtra(GuideActivity.EXTRA_SPOT_NAME, spotTitle ?: "")
                 putExtra(GuideActivity.EXTRA_PHASE, intent.getStringExtra(EXTRA_PHASE))
                 putExtra(GuideActivity.EXTRA_CONTENT_ID, intent.getStringExtra(EXTRA_CONTENT_ID))
+                spotPlaceFrom(this@SiseonGuideActivity.intent)
             }
         )
     }
@@ -307,6 +309,7 @@ class SiseonGuideActivity : AppCompatActivity() {
          * @param contextId 빛 상황 칩 id — [SiseonGuide.contextIdFor]
          * @param guideId   첫 구도 id — [SiseonGuide.guideIdFor]
          * @param contentId 촬영지 식별자. 카메라로 넘겨 사진을 그 장소의 기록에 붙입니다.
+         * @param spot      그 장소. 기록에 남길 지역을 함께 넘깁니다.
          * @param phaseName 지금의 빛 구간 이름([LightPhase.name]). 카메라의 포즈 추천이 씁니다.
          */
         fun intent(
@@ -315,12 +318,14 @@ class SiseonGuideActivity : AppCompatActivity() {
             contextId: String? = null,
             guideId: String? = null,
             contentId: String? = null,
-            phaseName: String? = null
+            phaseName: String? = null,
+            spot: SpotItem? = null
         ): Intent = Intent(context, SiseonGuideActivity::class.java)
             .putExtra(EXTRA_SPOT_TITLE, spotTitle)
             .putExtra(EXTRA_CONTEXT, contextId)
             .putExtra(EXTRA_GUIDE_ID, guideId)
             .putExtra(EXTRA_CONTENT_ID, contentId)
             .putExtra(EXTRA_PHASE, phaseName)
+            .apply { spot?.let { putSpotPlace(it) } }
     }
 }

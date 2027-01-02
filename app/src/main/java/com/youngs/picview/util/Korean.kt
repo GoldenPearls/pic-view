@@ -15,3 +15,47 @@ fun String.byBatchim(withBatchim: String, withoutBatchim: String): String {
     if (last !in '가'..'힣') return withoutBatchim
     return if ((last - '가') % 28 != 0) withBatchim else withoutBatchim
 }
+
+private const val ONSETS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+
+/** 겹모음과 겹받침은 자판에서 누르는 차례대로 풀어 둡니다. */
+private val VOWELS = listOf(
+    "ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅗㅏ", "ㅗㅐ", "ㅗㅣ",
+    "ㅛ", "ㅜ", "ㅜㅓ", "ㅜㅔ", "ㅜㅣ", "ㅠ", "ㅡ", "ㅡㅣ", "ㅣ"
+)
+private val CODAS = listOf(
+    "", "ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ",
+    "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+)
+
+/** 자판에서 누르는 차례. "남원" → "ㄴㅏㅁㅇㅜㅓㄴ" */
+private fun String.keystrokes(): String = buildString {
+    for (char in this@keystrokes) {
+        if (char !in '가'..'힣') {
+            append(char)
+            continue
+        }
+        val index = char - '가'
+        append(ONSETS[index / (21 * 28)])
+        append(VOWELS[index / 28 % 21])
+        append(CODAS[index % 28])
+    }
+}
+
+/**
+ * [typed] 를 이어서 치면 이 말이 되는지.
+ *
+ * "가평"을 칠 때는 "갚"을, "남원"을 칠 때는 "남우"를 거칩니다. 글자가 아니라
+ * 누른 차례로 견주어야 이런 중간 상태도 맞는 것으로 봅니다.
+ */
+fun String.startsWithTyped(typed: String): Boolean = keystrokes().startsWith(typed.keystrokes())
+
+/**
+ * 이 말 어딘가에 [typed] 가 들어 있는지. 띄어쓰기는 보지 않고, 글자를 치는
+ * 중간 상태도 맞는 것으로 봅니다("우화ㅈ" → "우화정(내장산)").
+ */
+fun String.containsTyped(typed: String): Boolean {
+    val query = typed.filterNot { it.isWhitespace() }
+    val text = filterNot { it.isWhitespace() }
+    return query.isEmpty() || text.indices.any { text.substring(it).startsWithTyped(query) }
+}

@@ -30,7 +30,6 @@ class SiseonGuideTest {
         assertEquals(10, SiseonGuide.items.size)
         SiseonGuide.items.forEach { item ->
             assertTrue("${item.id} title", item.title.isNotBlank())
-            assertTrue("${item.id} english", item.english.isNotBlank())
             assertTrue("${item.id} description", item.description.isNotBlank())
             assertTrue("${item.id} tips", item.tips.size == 3)
         }
